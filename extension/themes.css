@@ -1,5 +1,5 @@
 /* The other themes.
-   Track   titles only, with a line under each video as long as its running time
+   Track   a compact list with small pictures and a line as long as the running time
    Album   two columns of stickers
    Slides  one big picture at a time
    To add one, write a [data-theme="name"] block here, then add an <option> in popup.html and the name to THEMES in popup.js. */
@@ -21,14 +21,14 @@
 [data-theme="track"] #run:hover:not(:disabled) { background: #ffe168; }
 [data-theme="track"] #run:active:not(:disabled) { background: #eabc00; }
 [data-theme="track"] #run:disabled { color: #fff; }
-[data-theme="track"] #shelf { background: none; padding: 0; border-top: 2px solid #fff; border-bottom: 2px solid #fff; }
-[data-theme="track"] .tape { height: auto; min-height: 44px; margin: 0; border-radius: 0; background: none; color: #fff; grid-template-columns: 1fr 64px; border-bottom: 2px solid #fff; transition: background .12s; }
+[data-theme="track"] #shelf { max-height: 302px; background: none; padding: 0; border-top: 2px solid #fff; border-bottom: 2px solid #fff; }
+[data-theme="track"] .tape { height: 50px; margin: 0; border-radius: 0; background: none; color: #fff; grid-template-columns: 85px 1fr 62px; border-bottom: 2px solid #fff; transition: background .12s; }
 [data-theme="track"] .tape:last-child { border-bottom: 0; }
-[data-theme="track"] .tape::after { content: ""; position: absolute; left: 0; bottom: 0; height: 4px; width: calc(var(--min) / 60 * 100%); max-width: 100%; background: #ffd21f; }
+[data-theme="track"] .tape::after { content: ""; position: absolute; left: 85px; bottom: 0; height: 4px; width: min(var(--min) / 60 * (100% - 85px), 100% - 85px); background: #ffd21f; }
 [data-theme="track"] .tape:hover, [data-theme="track"] .tape:focus-visible { transform: none; background: #184ca8; }
 [data-theme="track"] .tape:focus-visible { outline-color: #fff; }
-[data-theme="track"] :is(.tape img, .noimg) { display: none; }
-[data-theme="track"] .txt { padding: 6px 8px 10px 16px; }
+[data-theme="track"] :is(.tape img, .noimg) { width: 85px; height: 48px; background: #0a1f4d; }
+[data-theme="track"] .txt { padding: 2px 8px 6px 10px; }
 [data-theme="track"] .t { -webkit-line-clamp: 1; font-size: 15px; }
 [data-theme="track"] .len { flex-direction: row; align-items: baseline; justify-content: flex-end; gap: 3px; align-self: center; padding: 0 16px 4px 0; border: 0; font-weight: 700; font-size: 20px; font-variant-numeric: tabular-nums; }
 [data-theme="track"] .msg { color: #fff; }
