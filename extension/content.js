@@ -343,83 +343,43 @@
     row.dispatchEvent(new Event("scroll")); // refresh arrow/fade state
   }
   const fmtViews = v => typeof v !== "number" ? String(v) : v >= 1e6 ? (v / 1e6).toFixed(1).replace(/\.0$/, "") + "M views" : v >= 1e3 ? Math.round(v / 1e3) + "K views" : v + " views";
-  // ---------- DeArrow for our own cards ----------
-  // DeArrow rewrites YouTube's cards but not ours, so we apply its crowdsourced titles and thumbnails
-  // ourselves (via the service worker), with DeArrow's defaults: title case, and a frame from inside
-  // the video when nobody has submitted a thumbnail (YouTube's hq1/2/3 frames, nearest to DeArrow's random time).
-  const brand = {};
-  let brandRev = 0;
-  const askedBrand = new Set();
+  // ---------- DeArrow for our own cards (dearrow.js) ----------
+  const DA = globalThis.YTH_DEARROW;
+  const flipped = new Set(); // ids switched with the dot on the card: the opposite of the row's setting
+  function daFor(id, row) {
+    const s = Rows.dearrow(row), any = s.titles || s.pictures;
+    return flipped.has(id) ? { titles: !any, pictures: !any } : s;
+  }
+  const updateCards = () => host?.shadowRoot.querySelectorAll(".tw").forEach(t => t.update()); // in place: keeps the scroll position and an open panel
   function loadBrand() {
-    const ids = [...news.slice(0, NEWS_MAX), ...discover.slice(0, DISC_MAX)].map(x => x.id).filter(id => id && !askedBrand.has(id));
-    if (!ids.length) return;
-    ids.forEach(id => askedBrand.add(id));
-    try {
-      chrome.runtime.sendMessage({ type: "dearrow:get", ids }).then(map => {
-        if (!map) return;
-        let changed = false;
-        for (const [id, b] of Object.entries(map)) if (b) { brand[id] = b; changed = true; }
-        if (changed) { brandRev++; render(); }
-      }).catch(() => {});
-    } catch {}
+    if (!Rows.isReady()) return; // the saved settings may say not to ask DeArrow
+    const ids = [];
+    for (const [row, list] of [["news", news.slice(0, NEWS_MAX)], ["discover", discover.slice(0, DISC_MAX)]]) {
+      const s = Rows.dearrow(row);
+      for (const x of list) if (s.titles || s.pictures || flipped.has(x.id)) ids.push(x.id);
+    }
+    DA.load(ids, updateCards);
   }
-  const SMALL = new Set("a an the and but or nor for at by in of on to up as vs via".split(" "));
-  const ACRO = new Set("AI GTA BYD EU UK US USA F1 F2 NASA TCP CPU GPU PC TV BMW RTX LTT FBI CIA NHS BBC DIY EV UFO MMA NBA NFL HDR OLED SSD USB iOS FAA FCC NATO CEO API DNA UN WW2 WWII DMCA LMG".split(" "));
-  function titleCase(t) {
-    const L = t.replace(/[^A-Za-z]/g, "");
-    const shouting = L.length > 6 && L.replace(/[^A-Z]/g, "").length / L.length > 0.6; // mostly CAPS title
-    return t.split(/(\s+)/).map((w, i, arr) => {
-      if (/^\s+$/.test(w) || !/[A-Za-z]/.test(w)) return w;
-      const letters = w.replace(/[^A-Za-z]/g, "");
-      const allCaps = letters.length > 1 && letters === letters.toUpperCase();
-      const lower = w.toLowerCase();
-      const bare = lower.replace(/[^a-z']/g, "");
-      if (allCaps && (ACRO.has(letters) || /\d/.test(w) || (!shouting && letters.length <= 3 && !SMALL.has(bare)))) return w; // acronyms: GTA, BYD, AI, F1
-      const first = arr.slice(0, i).every(x => /^\s*$/.test(x) || !/[A-Za-z]/.test(x));
-      if (!first && SMALL.has(bare)) return lower;
-      if (!allCaps && /[A-Z]/.test(w.slice(1))) return w; // keep iPhone, McLaren, YouTube
-      return lower.replace(/^([^a-z0-9]*)([a-z])/, (m, p, c) => p + c.toUpperCase()); // leaves 3rd, 10th alone
-    }).join("");
-  }
-  const showOrig = new Set(); // ids the user flipped back to YouTube's own title + thumbnail
-  function daTitle(id, original) {
-    if (showOrig.has(id)) return original || "";
-    const b = brand[id];
-    if (b && b.title) return b.title.startsWith(">") ? b.title.slice(1) : titleCase(b.title);
-    return titleCase(original || "");
-  }
-  const frameUrl = (id, rt) => `https://i.ytimg.com/vi/${id}/hq${rt == null ? 2 : rt < 0.375 ? 1 : rt < 0.625 ? 2 : 3}.jpg`;
-  function daImg(id) {
-    if (showOrig.has(id)) return el("img", { src: `https://i.ytimg.com/vi/${id}/hqdefault.jpg`, loading: "lazy", alt: "" });
-    const b = brand[id];
-    const fallback = b ? frameUrl(id, b.randomTime) : `https://i.ytimg.com/vi/${id}/mqdefault.jpg`;
-    const src = b && b.time != null ? `https://dearrow-thumb.ajay.app/api/v1/getThumbnail?videoID=${id}&time=${b.time}` : fallback;
-    const img = el("img", { src, loading: "lazy", alt: "" });
-    img.addEventListener("error", () => { if (img.src !== fallback) img.src = fallback; }, { once: true });
-    img.addEventListener("load", () => { if (img.naturalWidth < 10 && img.src !== fallback) img.src = fallback; }, { once: true });
-    return img;
-  }
-
-  // Title with the DeArrow toggle; clicking swaps title and thumbnail in place (no rebuild, keeps scroll).
-  function daTitleEl(id, original) {
-    const txt = el("div", { class: "t", text: daTitle(id, original) });
+  // Title with the DeArrow dot; clicking it swaps this card between DeArrow and the original.
+  function daTitleEl(it, row, img) {
+    const txt = el("div", { class: "t" });
     const btn = el("button", { class: "da" });
-    const sync = () => {
-      const o = showOrig.has(id);
-      btn.classList.toggle("orig", o);
-      btn.setAttribute("aria-pressed", String(o));
-      btn.title = o ? "Show DeArrow title and thumbnail" : "Show original title and thumbnail";
+    const tw = el("div", { class: "tw" }, txt, btn, moreBtn(it.id));
+    tw.update = () => {
+      const s = daFor(it.id, row), on = s.titles || s.pictures;
+      const t = DA.title(it, s.titles); if (txt.textContent !== t) txt.textContent = t;
+      DA.picture(img, it.id, s.pictures);
+      btn.classList.toggle("orig", !on);
+      btn.title = on ? "Show the original title and thumbnail" : "Show the DeArrow title and thumbnail";
       btn.setAttribute("aria-label", btn.title);
     };
     btn.addEventListener("click", e => {
       e.preventDefault(); e.stopPropagation();
-      if (showOrig.has(id)) showOrig.delete(id); else showOrig.add(id);
-      txt.textContent = daTitle(id, original);
-      btn.closest("a.yth-card")?.querySelector(".thumb img")?.replaceWith(daImg(id));
-      sync();
+      if (!flipped.delete(it.id)) flipped.add(it.id);
+      tw.update(); loadBrand();
     });
-    sync();
-    return el("div", { class: "tw" }, txt, btn, moreBtn(id));
+    tw.update();
+    return tw;
   }
 
   // ⋮ menu, like YouTube's: Watch later / Save to playlist / Share go through YouTube itself (main.js),
@@ -475,11 +435,13 @@
   }
   window.addEventListener("scroll", () => host?.shadowRoot.getElementById("yth-menu")?.hidePopover?.(), { passive: true });
 
+  const cardImg = () => el("img", { loading: "lazy", alt: "" });
   function discoverCard(it) {
+    const img = cardImg();
     return el("div", { class: "dcard", style: "--min:" + minutes(it.duration) },
       el("a", { class: "yth-card", href: "/watch?v=" + it.id, "data-yth-id": it.id, onclick: () => sendEvents([evOf("click", it)]) },
-        el("div", { class: "thumb" }, daImg(it.id), it.duration ? el("span", { class: "dur", text: it.duration }) : null),
-        daTitleEl(it.id, it.title),
+        el("div", { class: "thumb" }, img, it.duration ? el("span", { class: "dur", text: it.duration }) : null),
+        daTitleEl(it, "discover", img),
         el("div", { class: "m ch", text: it.channel || "", title: it.channel || "" }),
         el("div", { class: "m", text: [it.views != null ? fmtViews(it.views) : "", it.age || ""].filter(Boolean).join(" · ") }),
         it.why ? el("div", { class: "why", text: it.why }) : null),
@@ -488,9 +450,10 @@
         el("button", { class: "x", title: "Never show this channel", "aria-label": "Never show this channel", onclick: e => { e.preventDefault(); dismiss(it, true); } }, icon("block", 18))));
   }
   function newsCard(d) {
+    const img = cardImg();
     return el("a", { class: "yth-card", href: `/watch?v=${d.id}`, "data-yth-id": d.id, style: "--min:" + minutes(d.duration) },
-      el("div", { class: "thumb" }, daImg(d.id), d.duration ? el("span", { class: "dur", text: d.duration }) : null),
-      daTitleEl(d.id, d.title),
+      el("div", { class: "thumb" }, img, d.duration ? el("span", { class: "dur", text: d.duration }) : null),
+      daTitleEl(d, "news", img),
       el("div", { class: "m ch", text: d.channel || "", title: d.channel || "" }),
       el("div", { class: "m", text: [d.views, d.age].filter(Boolean).join(" · ") }));
   }
@@ -547,7 +510,7 @@
     Rows.apply(s, name);
     return s;
   }
-  const contentSig = () => JSON.stringify([discoverLoaded, settings.news, settings.discover, refreshing, refreshNote, brandRev, news.slice(0, NEWS_MAX).map(n => n.id), discover.slice(0, DISC_MAX).map(d => d.id), LS.read("yth:newsCollapsed", false), LS.read("yth:discCollapsed", false)]);
+  const contentSig = () => JSON.stringify([discoverLoaded, settings.news, settings.discover, refreshing, refreshNote, news.slice(0, NEWS_MAX).map(n => n.id), discover.slice(0, DISC_MAX).map(d => d.id), LS.read("yth:newsCollapsed", false), LS.read("yth:discCollapsed", false)]);
   function render() {
     if (!isHome()) return;
     loadBrand();
@@ -572,17 +535,22 @@
     host.dataset.sig = sig;
     host.dataset.builds = String(+(host.dataset.builds || 0) + 1);
     const keep = [...root.querySelectorAll(".row")].map(r => r.scrollLeft);
+    const openPanel = root.querySelector("#yth-look:popover-open")?.dataset.row;
     root.replaceChildren(
       el("style", { text: CSS + Rows.css }),
       settings.news ? section("news", "News", "yth:newsCollapsed", news.slice(0, NEWS_MAX), newsCard, "No unseen news right now.", statsInfo()) : "",
       settings.discover ? section("discover", "Discover", "yth:discCollapsed", discover.slice(0, DISC_MAX), discoverCard, discoverLoaded ? "Nothing new yet. The discovery server looks for new videos every 4 hours." : "Loading…", refreshBtn()) : "");
     root.querySelectorAll(".dcard a.yth-card").forEach(c => dio.observe(c));
     root.querySelectorAll(".row").forEach((r, i) => { if (keep[i]) r.scrollLeft = keep[i]; });
+    if (openPanel) root.querySelector(`section[data-row="${openPanel}"] [aria-haspopup="dialog"]`)?.click(); // the rebuild removed it
   }
 
   onSettings = render;
   // A new look restyles the rows where they are, so the scroll position and the open panel survive.
-  Rows.start(() => host?.shadowRoot.querySelectorAll("section").forEach(s => { Rows.apply(s, s.dataset.row); s.querySelector(".row")?.dispatchEvent(new Event("scroll")); }));
+  Rows.start(() => {
+    host?.shadowRoot.querySelectorAll("section").forEach(s => { Rows.apply(s, s.dataset.row); s.querySelector(".row")?.dispatchEvent(new Event("scroll")); });
+    updateCards(); loadBrand();
+  });
 
   // The popup shows what was hidden on the last home load.
   let statsTimer = null;

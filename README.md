@@ -58,11 +58,17 @@ Copy `tools/discover/config.example.json` to `data/discover/config.json` to set 
 
 ## Change how the rows look
 
-Click "Customise" next to News or Discover on the YouTube home page, or open "Row looks" in the toolbar popup. Each row has its own settings, and changes show up straight away.
+Click "Customise" next to News or Discover on the YouTube home page, or "Customise" in the toolbar popup. Each row has its own settings, and changes show up straight away.
 
 ![News and Discover rows with different styles and backgrounds](docs/rows.png)
 
 You can pick one of five styles, use your own colour or picture as the background, and make the cards smaller or bigger. If you use your own colour, the text turns black or white so you can still read it. Pictures are stored in the extension and aren't uploaded anywhere.
+
+### DeArrow
+
+[DeArrow](https://dearrow.ajay.app) replaces clickbait titles and thumbnails with plainer ones from its community. yt-home uses it in both rows, and you can switch titles and thumbnails on or off for each row. To flip a single card, hover over it and click the dot next to the title.
+
+If you also have the DeArrow extension, the popup can turn it on and off for the rest of YouTube. The browser asks for permission the first time. DeArrow doesn't let other extensions change its own settings, so for those there's a button that opens its settings page.
 
 ## Popup themes
 
@@ -84,7 +90,7 @@ I don't run a server and there are no analytics, so nothing comes to me. This is
 - Your Discover server, if you run one, gets your watch history, subscriptions, Watch Later and home feed as lists of videos and channels. Your cookies and login stay in the browser.
 - YouTube gets signed-out searches from that server, based on what you watch.
 - Anthropic gets titles and channel names from your history if you use Claude.
-- [DeArrow](https://dearrow.ajay.app) gets the ids of videos in the News and Discover rows, because that's where the better titles and thumbnails come from.
+- [DeArrow](https://dearrow.ajay.app) gets the ids of videos in the News and Discover rows and the popup. If you turn DeArrow off for a row, it gets nothing from that row.
 
 The extension talks to your server over plain HTTP with a token. Run it on a network you trust, and don't open the port to the internet.
 
@@ -94,6 +100,7 @@ The extension talks to your server over plain HTTP with a token. Run it on a net
 extension/
   main.js      runs in the page, filters YouTube's feed data before YouTube draws it
   filter.js    the rules (pure functions)
+  dearrow.js   DeArrow titles and thumbnails for our own cards
   rows.js      styles, backgrounds and the customise panel for the two rows
   content.js   counts what you've seen, draws the News and Discover rows
   sw.js        the only part that talks to the server

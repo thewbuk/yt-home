@@ -120,6 +120,14 @@ async function dearrow(ids) {
   await chrome.storage.local.set({ dearrowCache });
   return Object.fromEntries(ids.map(id => [id, dearrowCache[id]?.d ?? null]));
 }
-chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
+// Switches the DeArrow extension itself on or off (optional "management" permission, asked for in the popup).
+async function switchDeArrow(on) {
+  try { await chrome.management.setEnabled("enamippconapkdmgfgjchkhakpfinmaj", on); } catch { return { ok: false }; }
+  for (const t of await chrome.tabs.query({ url: "https://www.youtube.com/" })) chrome.tabs.reload(t.id); // the home page only, never a video
+  setTimeout(() => chrome.action.openPopup().catch(() => {}), 500); // the toolbar change closes our popup
+  return { ok: true };
+}
+chrome.runtime.onMessage.addListener((msg, sender, reply) => {
+  if (msg?.type === "dearrow:switch" && !sender.tab) { switchDeArrow(!!msg.on).then(reply); return true; }
   if (msg?.type === "dearrow:get" && Array.isArray(msg.ids)) { dearrow(msg.ids).then(reply); return true; }
 });

@@ -4,7 +4,7 @@
 (function () {
   "use strict";
   if (globalThis.YTH_ROWS) return;
-  const DEFAULT = { style: "plain", bg: "style", colour: "#7a1f3d", size: "medium", why: true };
+  const DEFAULT = { style: "plain", bg: "style", colour: "#7a1f3d", size: "medium", why: true, daTitles: true, daPictures: true };
   const STYLES = [["plain", "Plain"], ["album", "Album"], ["tapes", "Tapes"], ["track", "Track"], ["slides", "Slides"]];
   const NAMES = { news: "News", discover: "Discover" };
   let rows = { news: { ...DEFAULT }, discover: { ...DEFAULT } };
@@ -81,7 +81,7 @@
     .look .line { display: flex; align-items: center; gap: 8px; }
     .look .line .name { flex: none; width: 88px; margin: 0; }
     .look label { cursor: pointer; }
-    .look input:is([type="radio"], [type="file"]) { position: absolute; opacity: 0; width: 1px; height: 1px; }
+    .look input:is([type="radio"], [type="file"], .tog > *) { position: absolute; opacity: 0; width: 1px; height: 1px; }
     .look .opts { flex: 1; display: flex; gap: 6px; min-width: 0; }
     .look .styles { gap: 8px; }
     .look .sty { flex: 1; min-width: 0; text-align: center; font-size: 12px; line-height: 16px; }
@@ -95,6 +95,9 @@
     .look .seg:hover { background: color-mix(in srgb, var(--ink) 22%, transparent); }
     .look .seg:has(:checked) { background: var(--ink); color: var(--paper); font-weight: 500; }
     .look :is(.seg, .sty i, .file):has(:focus-visible), .look .sty :focus-visible + i, .look :is(button, .sv, .why-box, .hex):focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+    .look .tog { gap: 6px; }
+    .look .tog:has(:checked)::before { content: ""; width: 4px; height: 9px; margin: -3px 2px 0 0; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
 
     /* colour: field + hue on the left, ready-made colours + code on the right */
     .look .pick { display: grid; grid-template-columns: 1fr 138px; grid-template-rows: 96px 28px; gap: 10px 12px; margin-top: 10px; }
@@ -195,7 +198,7 @@
   }
 
   // ---------- storage ----------
-  let changed = () => {};
+  let changed = () => {}, ready = false;
   const ME = crypto.randomUUID(); // marks this tab's writes: its own change events arrive late and would undo newer choices
   const take = (name, v) => { rows[name] = { ...DEFAULT, ...v }; if (!isHex(rows[name].colour)) rows[name].colour = DEFAULT.colour; };
   function save(name, patch) {
@@ -214,6 +217,7 @@
     try {
       chrome.storage.local.get(["rows", "rowPicture:news", "rowPicture:discover"]).then(s => {
         for (const n of Object.keys(NAMES)) { take(n, s.rows?.[n]); pictures[n] = s["rowPicture:" + n] || ""; }
+        ready = true;
         changed();
       });
       chrome.storage.onChanged.addListener((c, area) => {
@@ -250,7 +254,12 @@
     return e;
   }
   const PREVIEW = { plain: ["var(--yth-plain, var(--yt-spec-base-background))", "#888", "#888"], album: ["#a9e5c8", "#fff", "#fff"], tapes: ["#3a0620", "#ffe14a", "#8fe3c0"], track: ["#1f5fd0", "#fff", "#ffd21f"], slides: ["#0d5c63", "#f2f4f3", "#f2f4f3"] }; // background, card, card
-  function fill(panel, name) {
+  // Two switches: DeArrow's titles and DeArrow's thumbnails. The popup shows them on its own DeArrow page.
+  function dearrowLine(name, label) {
+    const tog = (key, text) => el("label", { class: "seg tog" }, el("input", { type: "checkbox", checked: rows[name][key], onchange: e => save(name, { [key]: e.target.checked }) }), text);
+    return el("div", { class: "line", role: "group", "aria-label": `DeArrow in the ${NAMES[name]} row` }, el("span", { class: "name", text: label }), el("div", { class: "opts" }, tog("daTitles", "Titles"), tog("daPictures", "Thumbnails")));
+  }
+  function fill(panel, name, inPopup = false) {
     const r = rows[name];
     const radio = (group, value, label, cls, icon) => el("label", { class: cls },
       el("input", { type: "radio", name: "yth-" + group, value, checked: r[group] === value, onchange: () => { save(name, { [group]: value }); sync(); } }), icon, label);
@@ -281,10 +290,11 @@
       })),
       el("div", { class: "grp" }, group("Background", "line", "opts", [radio("bg", "style", "Default", "seg"), radio("bg", "colour", "Colour", "seg"), radio("bg", "picture", "Picture", "seg")]), colourLine, picLine),
       el("div", { class: "grp" }, group("Card size", "line", "opts", [radio("size", "small", "Small", "seg"), radio("size", "medium", "Medium", "seg"), radio("size", "large", "Large", "seg")])),
+      inPopup ? null : el("div", { class: "grp" }, dearrowLine(name, "DeArrow")),
       name === "discover" ? el("label", { class: "check" }, el("input", { class: "why-box", type: "checkbox", checked: r.why, onchange: e => save(name, { why: e.target.checked }) }), "Show why each video was picked") : null,
       el("div", { class: "foot" },
         el("button", { type: "button", text: `Use this for ${name === "news" ? "Discover" : "News"} too`, onclick: e => { copy(name); const b = e.currentTarget, was = b.textContent; b.textContent = "Done"; setTimeout(() => { b.textContent = was; }, 1200); } }),
-        el("button", { type: "button", text: "Reset", "aria-label": `Reset the ${NAMES[name]} row`, onclick: () => { pictures[name] = ""; try { chrome.storage.local.remove("rowPicture:" + name); } catch {} save(name, DEFAULT); fill(panel, name); panel.querySelector("input:checked").focus(); } }))].filter(Boolean));
+        el("button", { type: "button", text: "Reset", "aria-label": `Reset the ${NAMES[name]} row`, onclick: () => { pictures[name] = ""; try { chrome.storage.local.remove("rowPicture:" + name); } catch {} save(name, DEFAULT); fill(panel, name, inPopup); panel.querySelector("input:checked").focus(); } }))].filter(Boolean));
     sync();
   }
   function copy(from) {
@@ -301,6 +311,7 @@
       panel.addEventListener("keydown", e => e.stopPropagation()); // keep YouTube's shortcuts out of the panel
       root.append(panel);
     }
+    panel.dataset.row = name;
     fill(panel, name);
     panel.showPopover();
     panel.place = () => { // again whenever the panel grows, so it never runs off the screen
@@ -313,5 +324,5 @@
   }
   const button = (name, icon) => el("button", { type: "button", class: "ctl labelled", "aria-haspopup": "dialog", "aria-label": `Customise the ${NAMES[name]} row`, onclick: e => open(e.currentTarget, name) }, icon, "Customise");
 
-  globalThis.YTH_ROWS = { css: css + panelCss, panelCss, start, apply, button, fill, NAMES };
+  globalThis.YTH_ROWS = { css: css + panelCss, panelCss, start, apply, button, fill, dearrowLine, isReady: () => ready, dearrow: name => ({ titles: rows[name].daTitles, pictures: rows[name].daPictures }), NAMES };
 })();

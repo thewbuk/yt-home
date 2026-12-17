@@ -1,4 +1,5 @@
 // Toolbar popup: the newest picks, the discovery server's status, the switches and the theme. All network goes through sw.js.
+const Rows = globalThis.YTH_ROWS, DA = globalThis.YTH_DEARROW; // rows.js and dearrow.js, shared with the YouTube page
 const $ = id => document.getElementById(id);
 const send = m => chrome.runtime.sendMessage(m).catch(() => null);
 const DEFAULTS = { enabled: true, news: true, discover: true };
@@ -25,14 +26,19 @@ function tape(it) {
   const a = el("a", "tape");
   a.href = `https://www.youtube.com/watch?v=${it.id}`;
   a.style.setProperty("--label", colour.get(it.interest));
-  a.title = [it.title, it.why].filter(Boolean).join("\n\n");
-  const img = el("img"); img.alt = ""; img.loading = "lazy"; img.src = it.thumbnail; img.onerror = () => img.replaceWith(el("span", "noimg"));
+  const img = el("img"); img.alt = ""; img.loading = "lazy"; img.addEventListener("missing", () => img.replaceWith(el("span", "noimg")));
   const txt = el("div", "txt");
-  txt.append(el("div", "t", it.title), el("div", "c", [it.channel, it.age].filter(Boolean).join(", ")));
+  txt.append(el("div", "t"), el("div", "c", [it.channel, it.age].filter(Boolean).join(", ")));
   const min = Math.max(1, Math.round((it.durationS || 0) / 60));
   a.style.setProperty("--min", min);
   const len = el("div", "len" + (min > 99 ? " long" : ""), String(min)); len.append(el("small", "", "min"));
   a.append(img, txt, len);
+  a.update = () => { // the popup follows the Discover row's DeArrow setting
+    const s = Rows.dearrow("discover"), t = DA.title(it, s.titles);
+    txt.firstChild.textContent = t; a.title = [t, it.why].filter(Boolean).join("\n\n");
+    DA.picture(img, it.id, s.pictures);
+  };
+  a.update();
   a.addEventListener("click", async e => {
     e.preventDefault();
     await send({ type: "discover:events", events: [{ type: "click", id: it.id, channelId: it.channelId, channel: it.channel, interest: it.interest }] });
@@ -42,12 +48,20 @@ function tape(it) {
   return a;
 }
 function message(title, body) { const m = el("div", "msg"); m.append(el("b", "", title), document.createTextNode(body)); return m; }
+let shown = [];
+function updateTapes() {
+  for (const a of document.querySelectorAll("a.tape")) a.update();
+  const s = Rows.dearrow("discover");
+  if (Rows.isReady() && (s.titles || s.pictures)) DA.load(shown, () => { for (const a of document.querySelectorAll("a.tape")) a.update(); });
+}
 async function loadPicks() {
   const feed = await send({ type: "discover:get" });
   const items = feed?.items || [];
+  shown = items.map(i => i.id);
   $("shelf").setAttribute("aria-busy", "false");
   $("title").textContent = items.length ? `${items.length} new ${items.length === 1 ? "video" : "videos"}` : "No new videos";
   $("shelf").replaceChildren(...(items.length ? items.map(tape) : [feed?.offline ? message("No discovery server yet", "The home page filter works without one. To get picks here, start the server: see the README.") : message("Nothing here yet", `Press Find more and ${server} will look for new videos. It takes about two minutes.`)]));
+  updateTapes();
 }
 
 // ---------- status ----------
@@ -114,28 +128,79 @@ $("shelf").addEventListener("wheel", e => {
 }, { passive: false });
 
 // ---------- row looks ----------
-const Rows = globalThis.YTH_ROWS; // rows.js: the same controls as "customise" on YouTube
 document.head.prepend(Object.assign(el("style"), { textContent: Rows.panelCss })); // first, so popup.css and themes.css win
 let row = "news";
 const tabs = [...document.querySelectorAll(".which button")];
 function showRow(r) {
   row = r;
   for (const b of tabs) { const on = b.dataset.row === r; b.setAttribute("aria-checked", String(on)); b.tabIndex = on ? 0 : -1; }
-  Rows.fill($("rowPanel"), r);
+  $("rowPanel").onclick = null;
+  if (r === "dearrow") showDeArrow(); else Rows.fill($("rowPanel"), r, true);
 }
-function showView(rows) {
+function showView(rows, focus = true) {
   for (const e of document.querySelectorAll(".v-main")) e.hidden = rows;
   $("rowsView").hidden = !rows;
-  if (rows) { showRow(row); $("back").focus(); } else $("openRows").focus();
+  if (rows) { showRow(row); if (focus) $("back").focus(); } else $("openRows").focus();
 }
 for (const [i, b] of tabs.entries()) {
-  b.addEventListener("click", () => showRow(b.dataset.row));
-  b.addEventListener("keydown", e => { if (/^Arrow/.test(e.key)) { e.preventDefault(); const n = tabs[1 - i]; n.click(); n.focus(); } });
+  b.addEventListener("click", () => { daNote = ""; showRow(b.dataset.row); });
+  b.addEventListener("keydown", e => { if (/^Arrow/.test(e.key)) { e.preventDefault(); const n = tabs[(i + (/Right|Down/.test(e.key) ? 1 : tabs.length - 1)) % tabs.length]; n.click(); n.focus(); } });
 }
 $("openRows").addEventListener("click", () => showView(true));
 $("back").addEventListener("click", () => showView(false));
 let rowsReady = false;
-Rows.start(() => { if (!rowsReady) { rowsReady = true; if (!$("rowsView").hidden) showRow(row); } });
+Rows.start(() => {
+  updateTapes();
+  if (!rowsReady) { rowsReady = true; if (!$("rowsView").hidden) showRow(row); }
+});
+
+// ---------- DeArrow page ----------
+// Other extensions can't change DeArrow's own settings, so for the rest of YouTube we can only switch the whole
+// extension on or off. That needs the optional "management" permission, asked for here and nowhere else.
+const DEARROW_ID = "enamippconapkdmgfgjchkhakpfinmaj";
+const MANAGE = { permissions: ["management"] };
+async function dearrowExtension() {
+  if (!(await chrome.permissions.contains(MANAGE))) return { state: "ask" };
+  try { const i = await chrome.management.get(DEARROW_ID); return { state: i.enabled ? "on" : "off", options: i.optionsUrl }; } catch { return { state: "missing" }; }
+}
+function button(text, onclick) { const b = el("button", "file", text); b.type = "button"; b.onclick = onclick; return b; }
+let drawing = 0, daNote = ""; // the note stays through redraws until you leave the page
+async function showDeArrow(note = daNote) {
+  daNote = note;
+  const mine = ++drawing, x = await dearrowExtension();
+  if (row !== "dearrow" || mine !== drawing) return; // left the page, or a newer call is drawing it
+  const rest = el("div", "rest");
+  if (x.state === "on" || x.state === "off") {
+    const seg = (value, text) => {
+      const l = el("label", "seg"), i = el("input"); i.type = "radio"; i.name = "rest"; i.value = value; i.checked = x.state === value;
+      i.onchange = async () => {
+        const done = "Reload any open videos to see the change there.";
+        localStorage.reopen = "dearrow"; localStorage.reopenNote = done; // the browser usually closes the popup here; sw.js reopens it
+        const r = await send({ type: "dearrow:switch", on: value === "on" });
+        setTimeout(forgetReopen, 2000); // still here after that: the popup wasn't closed
+        showDeArrow(r?.ok ? done : "The browser didn't allow that.");
+      };
+      l.append(i, text); return l;
+    };
+    const line = el("div", "line"), opts = el("div", "opts"); line.setAttribute("role", "radiogroup"); line.setAttribute("aria-label", "DeArrow on the rest of YouTube");
+    opts.append(seg("on", "On"), seg("off", "Off")); line.append(el("span", "name", "Other videos"), opts);
+    rest.append(line);
+    if (x.state === "on") rest.append(button("Open DeArrow's own settings", () => { chrome.tabs.create({ url: x.options }); window.close(); }));
+  } else if (x.state === "ask") {
+    rest.append(el("span", "name", "Other videos"), el("p", "", "The DeArrow extension covers the rest of YouTube. To switch it on and off here, the browser needs your permission for yt-home to manage extensions."),
+      button("Allow", async () => { localStorage.reopen = "dearrow"; const ok = await chrome.permissions.request(MANAGE); forgetReopen(); if (ok) showDeArrow(); }));
+  } else {
+    rest.append(el("span", "name", "Other videos"), el("p", "", "The rest of YouTube needs the DeArrow extension, which isn't installed."), button("Get DeArrow", () => { chrome.tabs.create({ url: "https://dearrow.ajay.app" }); window.close(); }));
+  }
+  if (note) { const p = el("p", "", note); p.setAttribute("role", "status"); rest.append(p); }
+  const lines = ["news", "discover"].map(n => { const g = el("div", "grp"); g.append(Rows.dearrowLine(n, Rows.NAMES[n])); return g; });
+  $("rowPanel").replaceChildren(el("p", "about", "DeArrow swaps clickbait titles and thumbnails for plainer ones from its community."), ...lines, rest);
+}
+function forgetReopen() { delete localStorage.reopen; delete localStorage.reopenNote; }
+if (localStorage.reopen) { // the browser closed the popup halfway: carry on where it was
+  daNote = localStorage.reopenNote || "";
+  row = localStorage.reopen; forgetReopen(); showView(true, false);
+}
 
 // ---------- what the last home load hid ----------
 const REASON = { "Watched": "watched", "Seen 3× already": "seen before", "Duplicates": "duplicates", "Over channel cap": "over the channel limit", "Shorts": "Shorts", "Promo shelves": "promo shelves" };
