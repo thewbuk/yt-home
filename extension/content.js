@@ -111,18 +111,35 @@
     kids.flat().forEach(c => c && e.append(c));
     return e;
   }
+  // One icon set: 24px grid, 1.75 stroke.
+  const ICONS = {
+    fold: "M6 15l6-6 6 6", refresh: "M20 11a8 8 0 1 0-2.3 6.3M20 4v7h-7", close: "M6 6l12 12M18 6L6 18",
+    info: "M12 11v6M12 7.5v.01M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z", block: "M5.7 5.7l12.6 12.6M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z",
+    sliders: "M4 7h9M19 7h1M4 17h1M11 17h9M19 7a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM11 17a3 3 0 1 1-6 0 3 3 0 0 1 6 0z",
+  };
+  function icon(name, size = 20) {
+    const NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg"), p = document.createElementNS(NS, "path");
+    for (const [k, v] of Object.entries({ viewBox: "0 0 24 24", width: size, height: size, fill: "none", stroke: "currentColor", "stroke-width": 1.75, "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true" })) svg.setAttribute(k, v);
+    p.setAttribute("d", ICONS[name]); svg.append(p);
+    return svg;
+  }
   const CSS = `
     :host { display:block; align-self: stretch; /* parent is a centred flex column: without this we shrink to content when a row is collapsed */ margin: 24px 24px 20px; min-width:0; /* line up with YouTube grid: #contents margin 16 + item margin 8 */ font-family: Roboto, Arial, sans-serif; color: var(--yt-spec-text-primary, #f1f1f1); }
-    .hdr { display:flex; align-items:baseline; gap:12px; margin: 8px 0 12px; }
-    h2 { font-size: 20px; font-weight: 700; margin:0; }
+    .hdr { display:flex; align-items:center; gap:2px; min-height:36px; margin: 4px 0 10px; }
+    h2 { font-size: 20px; line-height: 28px; font-weight: 700; margin:0 8px 0 0; }
     .infowrap { position:relative; anchor-name: --ythinfo; }
-    .info { width:20px; height:20px; padding:0; border-radius:50%; border:1px solid var(--yt-spec-text-secondary,#aaa); font: italic 600 12px/18px Georgia, serif; color: var(--yt-spec-text-secondary,#aaa); }
-    .info:hover { color: var(--yt-spec-text-primary,#fff); border-color: var(--yt-spec-text-primary,#fff); }
+    .ctl { display:inline-flex; align-items:center; justify-content:center; gap:6px; min-width:36px; height:36px; padding:0; border-radius:18px; color: var(--yt-spec-text-primary,#f1f1f1); font: 500 14px/20px Roboto, Arial, sans-serif; transition: background .12s; }
+    .ctl.labelled { padding: 0 14px 0 10px; }
+    .ctl:hover, .ctl[aria-expanded="true"]:not(.fold) { background: var(--yt-spec-badge-chip-background, #272727); }
+    .ctl:focus-visible { outline: 2px solid var(--yt-spec-text-primary, #f1f1f1); outline-offset: -2px; }
+    .ctl svg { flex:none; }
+    .fold svg { transition: transform .18s; }
+    .fold[aria-expanded="false"] svg { transform: rotate(180deg); }
     .pop { position: fixed; position-anchor: --ythinfo; top: anchor(bottom); left: anchor(left); margin: 6px 0 0; min-width: 220px; padding: 10px 12px; border: 0; border-radius: 12px; background: var(--yt-spec-menu-background, #282828); color: var(--yt-spec-text-primary,#f1f1f1); box-shadow: 0 4px 24px rgba(0,0,0,.45); font-size: 13px; }
     .pt { font-weight:600; margin-bottom:6px; }
     .pr { display:flex; justify-content:space-between; gap:16px; padding:2px 0; color: var(--yt-spec-text-secondary,#aaa); }
     .pr b { color: var(--yt-spec-text-primary,#f1f1f1); font-weight:500; }
-    .pr.add { border-top:1px solid rgba(255,255,255,.1); margin-top:4px; padding-top:6px; }
+    .pr.add { border-top:1px solid color-mix(in srgb, currentColor 20%, transparent); margin-top:4px; padding-top:6px; }
     button { background:none; border:0; color: var(--yt-spec-text-secondary,#aaa); cursor:pointer; font-size:13px; }
     .row { display:grid; grid-auto-flow: column; grid-auto-columns: max(160px, calc((100% - 80px) / 6)); justify-content: start; gap: 16px; overflow-x:auto; padding-bottom: 6px; }
     .collapsed { display:none !important; }
@@ -137,7 +154,7 @@
       opacity:0; pointer-events:none; transition: opacity .15s, background .15s; }
     .nav.on { opacity:1; pointer-events:auto; }
     .nav:hover { background: var(--yt-spec-badge-chip-background, #272727); }
-    .nav:focus-visible { outline: 2px solid var(--yt-spec-call-to-action, #3ea6ff); outline-offset: 2px; }
+    .nav:focus-visible { outline: 2px solid var(--yt-spec-text-primary, #f1f1f1); outline-offset: 2px; }
     .nav.prev { left:8px; }
     .nav.next { right:8px; }
     .rowwrap::before, .rowwrap::after { content:""; position:absolute; top:0; bottom:6px; width:20px; pointer-events:none; z-index:1; transition: opacity .15s; }
@@ -150,14 +167,14 @@
     .tw { position:relative; margin-top:8px; padding-right:52px; }
     .more { position:absolute; top:-6px; right:-8px; width:32px; height:32px; padding:0; border-radius:50%; display:flex; align-items:center; justify-content:center; color: var(--yt-spec-text-primary,#f1f1f1); }
     .more:hover, .more[aria-expanded="true"] { background: var(--yt-spec-badge-chip-background, #272727); }
-    .more:focus-visible { outline: 2px solid var(--yt-spec-call-to-action, #3ea6ff); outline-offset: 1px; }
+    .more:focus-visible { outline: 2px solid var(--yt-spec-text-primary, #f1f1f1); outline-offset: 1px; }
     .menu { position: fixed; inset: auto; margin: 0; min-width: 220px; padding: 8px 0; border: 0; border-radius: 12px;
       background: var(--yt-spec-menu-background, #282828); color: var(--yt-spec-text-primary,#f1f1f1); box-shadow: 0 4px 32px rgba(0,0,0,.5); }
     .menu button { display:block; width:100%; text-align:left; padding: 9px 16px; font-size:14px; line-height:20px; color: inherit; }
     .menu button:hover, .menu button:focus-visible { background: rgba(255,255,255,.1); outline: none; }
     .toast { position: fixed; left: 24px; bottom: 24px; z-index: 2; padding: 12px 16px; border-radius: 8px; font-size: 14px;
       background: var(--yt-spec-text-primary, #f1f1f1); color: var(--yt-spec-base-background, #0f0f0f); box-shadow: 0 4px 24px rgba(0,0,0,.4); }
-    .menu hr { border:0; border-top:1px solid rgba(255,255,255,.1); margin: 8px 0; }
+    .menu hr { border:0; border-top:1px solid color-mix(in srgb, currentColor 20%, transparent); margin: 8px 0; }
     .t { font-size:14px; font-weight:500; line-height:20px; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
     /* DeArrow-style toggle: shows on hover, flips the card between DeArrow and the original title + thumbnail */
     .da { position:absolute; top:1px; right:28px; width:18px; height:18px; padding:0; border-radius:50%; display:flex; align-items:center; justify-content:center;
@@ -166,25 +183,26 @@
     .da.orig::before { background:transparent; }
     a.yth-card:hover .da, .dcard:hover .da, .da.orig, .da:focus-visible { opacity:1; }
     .da:hover::before { box-shadow: 0 0 0 2px var(--yt-spec-text-primary,#fff); }
-    .da:focus-visible { outline: 2px solid var(--yt-spec-call-to-action, #3ea6ff); outline-offset: 1px; }
+    .da:focus-visible { outline: 2px solid var(--yt-spec-text-primary, #f1f1f1); outline-offset: 1px; }
     .m { font-size:12px; color: var(--yt-spec-text-secondary,#aaa); margin-top:4px; }
+    .m { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .m + .m { margin-top:0; }
     .empty { font-size:13px; color: var(--yt-spec-text-secondary,#aaa); }
     section + section { margin-top: 18px; }
-    .rwrap { display:inline-flex; align-items:center; gap:8px; align-self:center; }
-    .refresh { width:28px; height:28px; padding:0; border-radius:50%; display:flex; align-items:center; justify-content:center; }
-    .refresh:hover { color: var(--yt-spec-text-primary,#fff); background: var(--yt-spec-badge-chip-background, #272727); }
-    .refresh:focus-visible { outline: 2px solid var(--yt-spec-call-to-action, #3ea6ff); outline-offset: 2px; }
+    .rwrap { display:inline-flex; align-items:center; gap:6px; }
+    .rwrap .sub { margin-right: 8px; }
     .refresh.spin { pointer-events:none; }
     .refresh.spin svg { animation: ythspin 1s linear infinite; }
     @keyframes ythspin { to { transform: rotate(360deg); } }
-    @media (prefers-reduced-motion: reduce) { .refresh.spin svg { animation: none; opacity:.5; } }
+    @media (prefers-reduced-motion: reduce) { .refresh.spin svg { animation: none; opacity:.5; } .ctl, .fold svg { transition: none; } }
     .sub { font-size:12px; color: var(--yt-spec-text-secondary,#aaa); }
     .dcard { position:relative; min-width:0; }
     .why { font-size:12px; line-height:16px; color: var(--yt-spec-text-secondary,#aaa); margin-top:4px; font-style:italic; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
     .acts { position:absolute; top:6px; right:6px; display:flex; gap:4px; opacity:0; transition:opacity .15s; }
     .dcard:hover .acts, .acts:focus-within { opacity:1; }
-    .x { background:rgba(0,0,0,.75); color:#fff; border-radius:50%; width:28px; height:28px; font-size:13px; line-height:28px; padding:0; }
+    .x { display:flex; align-items:center; justify-content:center; width:32px; height:32px; padding:0; border-radius:50%; background:rgba(0,0,0,.75); color:#fff; transition: background .12s; }
     .x:hover { background:#000; }
+    .x:focus-visible { outline: 2px solid #fff; outline-offset: -4px; }
   `;
   // Small icon next to the News heading; click opens a popover with what yt-home did on this load.
   function statsRows(total, rows, s) {
@@ -207,7 +225,7 @@
     ].filter(r => r[1]);
     const total = rows.reduce((a, r) => a + r[1], 0);
     const pop = el("div", { class: "pop", popover: "auto", id: "yth-stats" }, ...statsRows(total, rows, s));
-    const btn = el("button", { class: "info", title: "What yt-home changed", "aria-label": "What yt-home changed", popovertarget: "yth-stats", text: "i" });
+    const btn = el("button", { class: "ctl", title: "What yt-home hid", "aria-label": "What yt-home hid", popovertarget: "yth-stats" }, icon("info"));
     return el("span", { class: "infowrap" }, btn, pop);
   }
   const Rows = globalThis.YTH_ROWS; // rows.js
@@ -289,19 +307,9 @@
   // A run may already be going when the page loads (after ↻ then a reload, or the 4-hourly one): show it.
   sendMsg({ type: "discover:health" }).then(h => { if (h && h.ok && h.running && !refreshing) waitForRun(h.feedAt, "finding new videos…"); });
   function refreshBtn() {
-    const b = el("button", { class: "refresh" + (refreshing ? " spin" : ""), title: "Find new Discover picks from scratch", "aria-label": "Refresh Discover from scratch", onclick: () => refreshDiscover() }, refreshIcon());
+    const b = el("button", { class: "ctl refresh" + (refreshing ? " spin" : ""), title: "Find new Discover picks from scratch", "aria-label": "Refresh Discover from scratch", onclick: () => refreshDiscover() }, icon("refresh"));
     if (refreshing) b.setAttribute("aria-busy", "true");
     return el("span", { class: "rwrap" }, b, refreshNote ? el("span", { class: "sub", text: refreshNote }) : null);
-  }
-  function refreshIcon() {
-    const NS = "http://www.w3.org/2000/svg";
-    const svg = document.createElementNS(NS, "svg");
-    svg.setAttribute("viewBox", "0 0 24 24"); svg.setAttribute("width", "18"); svg.setAttribute("height", "18"); svg.setAttribute("aria-hidden", "true");
-    const p = document.createElementNS(NS, "path");
-    p.setAttribute("d", "M17.65 6.35A7.96 7.96 0 0 0 12 4a8 8 0 1 0 7.73 10h-2.08A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z");
-    p.setAttribute("fill", "currentColor");
-    svg.append(p);
-    return svg;
   }
   // Discover impressions: once per card per home load, sent in batches.
   let discShown = new Set(), discQueue = [];
@@ -472,17 +480,19 @@
       el("a", { class: "yth-card", href: "/watch?v=" + it.id, "data-yth-id": it.id, onclick: () => sendEvents([evOf("click", it)]) },
         el("div", { class: "thumb" }, daImg(it.id), it.duration ? el("span", { class: "dur", text: it.duration }) : null),
         daTitleEl(it.id, it.title),
-        el("div", { class: "m", text: [it.channel, it.views != null ? fmtViews(it.views) : "", it.age || ""].filter(Boolean).join(" · ") }),
+        el("div", { class: "m ch", text: it.channel || "", title: it.channel || "" }),
+        el("div", { class: "m", text: [it.views != null ? fmtViews(it.views) : "", it.age || ""].filter(Boolean).join(" · ") }),
         it.why ? el("div", { class: "why", text: it.why }) : null),
       el("div", { class: "acts" },
-        el("button", { class: "x", title: "Not interested", text: "✕", onclick: e => { e.preventDefault(); dismiss(it, false); } }),
-        el("button", { class: "x", title: "Never show this channel", text: "⊘", onclick: e => { e.preventDefault(); dismiss(it, true); } })));
+        el("button", { class: "x", title: "Not interested", "aria-label": "Not interested", onclick: e => { e.preventDefault(); dismiss(it, false); } }, icon("close", 18)),
+        el("button", { class: "x", title: "Never show this channel", "aria-label": "Never show this channel", onclick: e => { e.preventDefault(); dismiss(it, true); } }, icon("block", 18))));
   }
   function newsCard(d) {
     return el("a", { class: "yth-card", href: `/watch?v=${d.id}`, "data-yth-id": d.id, style: "--min:" + minutes(d.duration) },
       el("div", { class: "thumb" }, daImg(d.id), d.duration ? el("span", { class: "dur", text: d.duration }) : null),
       daTitleEl(d.id, d.title),
-      el("div", { class: "m", text: [d.channel, d.views, d.age].filter(Boolean).join(" · ") }));
+      el("div", { class: "m ch", text: d.channel || "", title: d.channel || "" }),
+      el("div", { class: "m", text: [d.views, d.age].filter(Boolean).join(" · ") }));
   }
   // Row with YouTube-style round chevron buttons at each end; each shows only when it can scroll that way.
   function chevron(dir) {
@@ -528,9 +538,9 @@
     const s = el("section", {},
       el("div", { class: "hdr" },
         el("h2", { text: title + (items.length ? ` · ${items.length}` : "") }),
-        el("button", { text: collapsed ? "show" : "hide", onclick: () => { LS.write(key, !collapsed); render(); } }),
-        Rows.button(name),
-        extra || null),
+        el("button", { class: "ctl fold", title: collapsed ? "Show row" : "Hide row", "aria-label": `${collapsed ? "Show" : "Hide"} the ${title} row`, "aria-expanded": String(!collapsed), onclick: () => { LS.write(key, !collapsed); render(); } }, icon("fold")),
+        extra || null,
+        Rows.button(name, icon("sliders"))),
       items.length
         ? scroller(el("div", { class: "row" }, items.map(makeCard)), collapsed)
         : el("div", { class: collapsed ? "empty collapsed" : "empty", text: emptyText }));

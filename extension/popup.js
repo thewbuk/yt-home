@@ -141,7 +141,7 @@ Rows.start(() => { if (!rowsReady) { rowsReady = true; if (!$("rowsView").hidden
 const REASON = { "Watched": "watched", "Seen 3× already": "seen before", "Duplicates": "duplicates", "Over channel cap": "over the channel limit", "Shorts": "Shorts", "Promo shelves": "promo shelves" };
 function paintHidden(l) {
   if (!l?.total) return;
-  const top = [...l.rows].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, n]) => `${n} ${REASON[k] || k}`);
+  const top = [...l.rows].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, n]) => `${n} ${REASON[k] || k}`.replaceAll(" ", "\u00a0"));
   $("hidden").textContent = `Kept off your home page: ${top.join(", ")}.`;
   $("hidden").hidden = false;
 }

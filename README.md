@@ -58,11 +58,11 @@ Copy `tools/discover/config.example.json` to `data/discover/config.json` to set 
 
 ## Change how the rows look
 
-Click "customise" next to News or Discover on the YouTube home page, or open "Row looks" in the toolbar popup. Each row has its own settings, and changes show up straight away.
+Click "Customise" next to News or Discover on the YouTube home page, or open "Row looks" in the toolbar popup. Each row has its own settings, and changes show up straight away.
 
 ![News and Discover rows with different styles and backgrounds](docs/rows.png)
 
-You can pick one of five styles, use your own colour or picture as the background, and make the cards smaller or bigger. With your own colour, the text turns black or white so you can still read it. Pictures are stored in the extension and aren't uploaded anywhere.
+You can pick one of five styles, use your own colour or picture as the background, and make the cards smaller or bigger. If you use your own colour, the text turns black or white so you can still read it. Pictures are stored in the extension and aren't uploaded anywhere.
 
 ## Popup themes
 

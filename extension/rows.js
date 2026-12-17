@@ -4,7 +4,7 @@
 (function () {
   "use strict";
   if (globalThis.YTH_ROWS) return;
-  const DEFAULT = { style: "plain", bg: "style", colour: "#5b3fd6", size: "medium", why: true };
+  const DEFAULT = { style: "plain", bg: "style", colour: "#7a1f3d", size: "medium", why: true };
   const STYLES = [["plain", "Plain"], ["album", "Album"], ["tapes", "Tapes"], ["track", "Track"], ["slides", "Slides"]];
   const NAMES = { news: "News", discover: "Discover" };
   let rows = { news: { ...DEFAULT }, discover: { ...DEFAULT } };
@@ -72,34 +72,57 @@
   `;
   // The controls. They take their colours from YouTube's variables; popup.css sets the same ones from the popup theme.
   const panelCss = `
-    .look { position: fixed; inset: auto; margin: 0; width: 344px; box-sizing: border-box; padding: 16px; border: 0; border-radius: 12px; background: var(--yt-spec-menu-background, #282828); color: var(--yt-spec-text-primary, #f1f1f1); box-shadow: 0 4px 32px rgba(0,0,0,.5); font-size: 14px; line-height: 20px; }
+    .look { --ink: var(--yt-spec-text-primary, #f1f1f1); --paper: var(--yt-spec-menu-background, #282828); --soft: color-mix(in srgb, var(--ink) 12%, transparent); --line: color-mix(in srgb, var(--ink) 45%, transparent); --r: 8px;
+      position: fixed; inset: auto; margin: 0; width: 360px; box-sizing: border-box; padding: 16px; border: 0; border-radius: 12px; background: var(--paper); color: var(--ink); box-shadow: 0 4px 32px rgba(0,0,0,.5); font-size: 14px; line-height: 20px; }
     .look:focus { outline: none; }
-    .look fieldset { border: 0; margin: 0 0 16px; padding: 0; min-width: 0; }
-    .look legend { padding: 0; margin-bottom: 8px; font-weight: 500; }
-    .look input[type="radio"], .look input[type="file"] { position: absolute; opacity: 0; width: 1px; height: 1px; }
+    .look [hidden] { display: none !important; }
+    .look .grp { margin-bottom: 16px; }
+    .look .name { display: block; margin-bottom: 8px; font-weight: 500; }
+    .look .line { display: flex; align-items: center; gap: 8px; }
+    .look .line .name { flex: none; width: 88px; margin: 0; }
     .look label { cursor: pointer; }
-    .look .opts { display: flex; gap: 8px; }
+    .look input:is([type="radio"], [type="file"]) { position: absolute; opacity: 0; width: 1px; height: 1px; }
+    .look .opts { flex: 1; display: flex; gap: 6px; min-width: 0; }
+    .look .styles { gap: 8px; }
     .look .sty { flex: 1; min-width: 0; text-align: center; font-size: 12px; line-height: 16px; }
-    .look .sty i { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; height: 40px; margin-bottom: 4px; padding: 7px; box-sizing: border-box; border-radius: 6px; background: var(--b); outline: 1px solid rgb(128 128 128 / .5); }
+    .look .sty i { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; height: 42px; margin-bottom: 6px; padding: 8px; box-sizing: border-box; border-radius: var(--r); background: var(--b); box-shadow: inset 0 0 0 1px var(--line); }
     .look .sty i::before, .look .sty i::after { content: ""; border-radius: 2px; background: var(--c1); }
     .look .sty i::after { background: var(--c2); }
-    .look input:checked + i { outline: 3px solid var(--yt-spec-text-primary, #f1f1f1); outline-offset: 1px; }
+    .look .sty:hover i { outline: 2px solid var(--line); outline-offset: 2px; }
+    .look .sty input:checked + i { outline: 2px solid var(--ink); outline-offset: 2px; }
     .look .sty:has(:checked) { font-weight: 700; }
-    .look .seg { flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 0 8px; box-sizing: border-box; border-radius: 8px; background: rgb(128 128 128 / .2); }
-    .look .seg:hover { outline: 1px solid var(--yt-spec-text-secondary, #aaa); }
-    .look .seg:has(:checked) { background: var(--yt-spec-text-primary, #f1f1f1); color: var(--yt-spec-base-background, #0f0f0f); font-weight: 500; }
-    .look :is(.seg, .sty, .file):has(:focus-visible), .look button:focus-visible, .look input:focus-visible { outline: 2px solid var(--yt-spec-text-primary, #f1f1f1); outline-offset: 3px; }
-    .look .more-bg { display: flex; align-items: center; gap: 12px; min-height: 40px; margin-top: 8px; }
-    .look input[type="color"] { width: 64px; height: 36px; padding: 0; border: 0; border-radius: 6px; background: none; cursor: pointer; }
-    .look .check { display: flex; align-items: center; gap: 10px; min-height: 36px; margin-bottom: 8px; }
-    .look .check input { width: 18px; height: 18px; accent-color: var(--yt-spec-text-primary, #f1f1f1); }
-    .look .foot { display: flex; gap: 8px; padding-top: 12px; border-top: 1px solid rgb(128 128 128 / .35); }
-    .look .foot button, .look .file { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 14px; box-sizing: border-box; border: 1px solid rgb(128 128 128 / .7); border-radius: 8px; background: none; color: inherit; font: inherit; font-weight: 500; cursor: pointer; }
+    .look .seg { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 36px; padding: 0 4px; box-sizing: border-box; border-radius: var(--r); background: var(--soft); transition: background .12s; }
+    .look .seg:hover { background: color-mix(in srgb, var(--ink) 22%, transparent); }
+    .look .seg:has(:checked) { background: var(--ink); color: var(--paper); font-weight: 500; }
+    .look :is(.seg, .sty i, .file):has(:focus-visible), .look .sty :focus-visible + i, .look :is(button, .sv, .why-box, .hex):focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+    /* colour: field + hue on the left, ready-made colours + code on the right */
+    .look .pick { display: grid; grid-template-columns: 1fr 138px; grid-template-rows: 96px 28px; gap: 10px 12px; margin-top: 10px; }
+    .look .sv { position: relative; border-radius: var(--r); cursor: crosshair; touch-action: none; background: linear-gradient(0deg, #000, transparent), linear-gradient(90deg, #fff, transparent), var(--hue); box-shadow: inset 0 0 0 1px var(--line); }
+    .look .dot { position: absolute; width: 18px; height: 18px; margin: -9px 0 0 -9px; box-sizing: border-box; border: 2px solid #fff; border-radius: 50%; background: var(--now); box-shadow: 0 0 0 1px rgb(0 0 0 / .55), 0 1px 3px rgb(0 0 0 / .4); pointer-events: none; }
+    .look .hue { appearance: none; align-self: center; width: 100%; height: 14px; margin: 0; border-radius: 7px; background: linear-gradient(90deg, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00); box-shadow: inset 0 0 0 1px var(--line); cursor: pointer; }
+    .look .hue::-webkit-slider-thumb { appearance: none; width: 20px; height: 20px; border: 2px solid #fff; border-radius: 50%; background: var(--hue); box-shadow: 0 0 0 1px rgb(0 0 0 / .55), 0 1px 3px rgb(0 0 0 / .4); }
+    .look .hue:focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; }
+    .look .ready { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+    .look .ready button { padding: 0; border: 0; border-radius: min(var(--r), 6px); background: var(--c); box-shadow: inset 0 0 0 1px var(--line); cursor: pointer; }
+    .look .ready button:hover { transform: scale(1.1); }
+    .look .ready [aria-pressed="true"] { outline: 2px solid var(--ink); outline-offset: 1px; }
+    .look .hex { width: 100%; height: 28px; box-sizing: border-box; padding: 0 8px; border: 1px solid var(--line); border-radius: min(var(--r), 6px); background: none; color: inherit; font: inherit; font-size: 13px; font-variant-numeric: tabular-nums; text-transform: uppercase; }
+    .look .hex[aria-invalid="true"] { border-style: dashed; border-color: var(--ink); }
+
+    .look .picture { display: flex; align-items: center; gap: 12px; margin-top: 10px; }
+    .look .thumbnail { flex: none; width: 96px; height: 40px; border-radius: var(--r); background: center / cover no-repeat; box-shadow: inset 0 0 0 1px var(--line); }
+    .look .err { font-size: 13px; line-height: 17px; }
+    .look .check { display: flex; align-items: center; gap: 10px; min-height: 32px; margin-bottom: 12px; }
+    .look .why-box { appearance: none; position: relative; flex: none; width: 20px; height: 20px; margin: 0; box-sizing: border-box; border: 2px solid var(--ink); border-radius: min(var(--r), 5px); cursor: pointer; }
+    .look .why-box:checked { background: var(--ink); }
+    .look .why-box:checked::after { content: ""; position: absolute; left: 4px; top: 0; width: 5px; height: 10px; border: solid var(--paper); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+    .look .foot { display: flex; gap: 8px; }
+    .look .foot button, .look .file { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 14px; box-sizing: border-box; border: 1px solid var(--line); border-radius: var(--r); background: none; color: inherit; font: inherit; font-weight: 500; cursor: pointer; transition: background .12s; }
     .look .foot button:first-child { flex: 1; }
-    .look .foot button:hover, .look .file:hover { background: rgb(128 128 128 / .2); }
-    .look .foot button:active, .look .file:active { background: rgb(128 128 128 / .35); }
-    .look [hidden] { display: none; }
-    .look .err { color: var(--yt-spec-text-secondary, #aaa); font-size: 13px; }
+    .look .foot button:hover, .look .file:hover { background: var(--soft); }
+    .look .foot button:active, .look .file:active { background: color-mix(in srgb, var(--ink) 22%, transparent); }
+    @media (prefers-reduced-motion: reduce) { .look :is(.seg, button, .file) { transition: none; } .look .ready button:hover { transform: none; } }
   `;
 
   const lum = hex => { const f = i => { const v = parseInt(hex.slice(i, i + 2), 16) / 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(1) + 0.7152 * f(3) + 0.0722 * f(5); };
@@ -120,15 +143,72 @@
     if (bg === "picture") section.style.backgroundImage = `url("${pictures[name]}")`;
   }
 
+  // ---------- colour ----------
+  const isHex = c => /^#[0-9a-f]{6}$/i.test(c);
+  function toHsv(hex) {
+    const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255);
+    const v = Math.max(r, g, b), d = v - Math.min(r, g, b);
+    const h = !d ? 0 : v === r ? ((g - b) / d + 6) % 6 : v === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    return { h: h * 60, s: v ? d / v : 0, v };
+  }
+  function toHex({ h, s, v }) {
+    const f = n => { const k = (n + h / 60) % 6; return Math.round(255 * (v - v * s * Math.max(0, Math.min(k, 4 - k, 1)))).toString(16).padStart(2, "0"); };
+    return "#" + f(5) + f(3) + f(1);
+  }
+  const READY = [["#a9e5c8", "Mint"], ["#ff9cc6", "Pink"], ["#ffd23f", "Yellow"], ["#ff7a45", "Orange"], ["#c8102e", "Red"], ["#7a1f3d", "Wine"], ["#1f5fd0", "Blue"], ["#9ad4ff", "Sky"], ["#0d5c63", "Teal"], ["#0b7a3b", "Green"], ["#2b2d33", "Charcoal"], ["#f2f4f3", "White"]];
+  function colourPicker(value, onPick) {
+    let c = toHsv(value);
+    const clamp = x => Math.max(0, Math.min(1, x));
+    const dot = el("span", { class: "dot" });
+    const sv = el("div", { class: "sv", tabindex: "0", role: "slider", "aria-label": "Colour strength and brightness" }, dot);
+    const hue = el("input", { class: "hue", type: "range", min: "0", max: "359", "aria-label": "Hue" });
+    const hex = el("input", { class: "hex", type: "text", maxlength: "7", spellcheck: "false", autocomplete: "off", "aria-label": "Colour code" });
+    const ready = READY.map(([v, label]) => el("button", { type: "button", title: label, "aria-label": label, style: "--c:" + v, "data-colour": v, onclick: () => { c = toHsv(v); pick(); } }));
+    const box = el("div", { class: "pick" }, sv, el("div", { class: "ready" }, ready), hue, hex);
+    function paint(typing) {
+      const now = toHex(c);
+      box.style.setProperty("--hue", `hsl(${c.h} 100% 50%)`); box.style.setProperty("--now", now);
+      dot.style.left = c.s * 100 + "%"; dot.style.top = (1 - c.v) * 100 + "%";
+      hue.value = String(Math.round(c.h));
+      sv.setAttribute("aria-valuetext", `${Math.round(c.s * 100)}% strength, ${Math.round(c.v * 100)}% brightness`); sv.setAttribute("aria-valuenow", String(Math.round(c.v * 100)));
+      if (!typing) { hex.value = now; hex.removeAttribute("aria-invalid"); }
+      for (const b of ready) b.setAttribute("aria-pressed", String(b.dataset.colour === now));
+    }
+    const pick = typing => { paint(typing); onPick(toHex(c)); };
+    const at = e => { const b = sv.getBoundingClientRect(); c.s = clamp((e.clientX - b.left) / b.width); c.v = 1 - clamp((e.clientY - b.top) / b.height); pick(); };
+    sv.addEventListener("pointerdown", e => { e.preventDefault(); sv.focus({ preventScroll: true }); try { sv.setPointerCapture(e.pointerId); } catch {} at(e); });
+    sv.addEventListener("pointermove", e => { if (e.buttons & 1) at(e); });
+    sv.addEventListener("keydown", e => {
+      const step = e.shiftKey ? .1 : .02, m = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, step], ArrowDown: [0, -step] }[e.key];
+      if (!m) return;
+      e.preventDefault(); c.s = clamp(c.s + m[0]); c.v = clamp(c.v + m[1]); pick();
+    });
+    hue.addEventListener("input", () => { c.h = +hue.value; if (c.s < .05 || c.v < .05) { c.s = .8; c.v = .8; } pick(); }); // a grey has no hue to change
+    hex.addEventListener("input", () => {
+      const v = "#" + hex.value.trim().replace(/^#/, "").toLowerCase(), ok = isHex(v);
+      hex.toggleAttribute("aria-invalid", false); if (!ok) hex.setAttribute("aria-invalid", "true");
+      if (ok) { c = toHsv(v); pick(true); }
+    });
+    hex.addEventListener("blur", () => paint());
+    paint();
+    return box;
+  }
+
   // ---------- storage ----------
   let changed = () => {};
   const ME = crypto.randomUUID(); // marks this tab's writes: its own change events arrive late and would undo newer choices
-  const take = (name, v) => { rows[name] = { ...DEFAULT, ...v }; if (!/^#[0-9a-f]{6}$/i.test(rows[name].colour)) rows[name].colour = DEFAULT.colour; };
+  const take = (name, v) => { rows[name] = { ...DEFAULT, ...v }; if (!isHex(rows[name].colour)) rows[name].colour = DEFAULT.colour; };
   function save(name, patch) {
     take(name, { ...rows[name], ...patch });
     changed();
+    writing ||= setTimeout(write, 120); // dragging across the colour field changes the colour many times a second
+  }
+  let writing = null;
+  function write() {
+    clearTimeout(writing); writing = null;
     try { chrome.storage.local.set({ rows: { ...rows, by: ME } }); } catch {}
   }
+  addEventListener("pagehide", () => { if (writing) write(); });
   function start(onChange) {
     changed = onChange;
     try {
@@ -174,7 +254,7 @@
     const r = rows[name];
     const radio = (group, value, label, cls, icon) => el("label", { class: cls },
       el("input", { type: "radio", name: "yth-" + group, value, checked: r[group] === value, onchange: () => { save(name, { [group]: value }); sync(); } }), icon, label);
-    const colour = el("input", { type: "color", value: r.colour, "aria-label": "Background colour", oninput: e => save(name, { colour: e.target.value }) });
+    const group = (label, cls, opts, kids) => el("div", { class: cls, role: "radiogroup", "aria-label": label }, el("span", { class: "name", text: label }), el("div", { class: opts }, kids));
     const err = el("span", { class: "err", role: "status" });
     const file = el("input", { type: "file", accept: "image/*", onchange: async e => {
       const f = e.target.files[0]; if (!f) return;
@@ -183,23 +263,25 @@
       sync();
     } });
     const fileText = el("span");
-    const colourLine = el("div", { class: "more-bg" }, colour, el("span", { text: "Text turns black or white to stay readable." }));
-    const picLine = el("div", { class: "more-bg" }, el("label", { class: "file" }, file, fileText), err);
+    const shown = el("span", { class: "thumbnail" });
+    const colourLine = colourPicker(r.colour, colour => save(name, { colour }));
+    const picLine = el("div", { class: "picture" }, shown, el("label", { class: "file" }, file, fileText), err);
     const sync = () => {
       const now = rows[name];
       colourLine.hidden = now.bg !== "colour"; picLine.hidden = now.bg !== "picture";
-      fileText.textContent = pictures[name] ? "Change picture" : "Choose a picture";
-      colour.value = now.colour;
+      fileText.textContent = pictures[name] ? "Change" : "Choose a picture";
+      shown.hidden = !pictures[name]; shown.style.backgroundImage = pictures[name] ? `url("${pictures[name]}")` : "";
+      panel.place?.();
     };
     if (panel.getAttribute("role") === "dialog") panel.setAttribute("aria-label", `Customise the ${NAMES[name]} row`);
     panel.replaceChildren(...[
-      el("fieldset", {}, el("legend", { text: `${NAMES[name]} row style` }), el("div", { class: "opts" }, STYLES.map(([v, label]) => {
+      group(`${NAMES[name]} row style`, "grp", "opts styles", STYLES.map(([v, label]) => {
         const [b, c1, c2] = PREVIEW[v];
         return radio("style", v, label, "sty", el("i", { style: `--b:${b};--c1:${c1};--c2:${c2}` }));
-      }))),
-      el("fieldset", {}, el("legend", { text: "Background" }), el("div", { class: "opts" }, radio("bg", "style", "From style", "seg"), radio("bg", "colour", "Colour", "seg"), radio("bg", "picture", "Picture", "seg")), colourLine, picLine),
-      el("fieldset", {}, el("legend", { text: "Card size" }), el("div", { class: "opts" }, radio("size", "small", "Small", "seg"), radio("size", "medium", "Medium", "seg"), radio("size", "large", "Large", "seg"))),
-      name === "discover" ? el("label", { class: "check" }, el("input", { type: "checkbox", checked: r.why, onchange: e => save(name, { why: e.target.checked }) }), "Show why each video was picked") : null,
+      })),
+      el("div", { class: "grp" }, group("Background", "line", "opts", [radio("bg", "style", "Default", "seg"), radio("bg", "colour", "Colour", "seg"), radio("bg", "picture", "Picture", "seg")]), colourLine, picLine),
+      el("div", { class: "grp" }, group("Card size", "line", "opts", [radio("size", "small", "Small", "seg"), radio("size", "medium", "Medium", "seg"), radio("size", "large", "Large", "seg")])),
+      name === "discover" ? el("label", { class: "check" }, el("input", { class: "why-box", type: "checkbox", checked: r.why, onchange: e => save(name, { why: e.target.checked }) }), "Show why each video was picked") : null,
       el("div", { class: "foot" },
         el("button", { type: "button", text: `Use this for ${name === "news" ? "Discover" : "News"} too`, onclick: e => { copy(name); const b = e.currentTarget, was = b.textContent; b.textContent = "Done"; setTimeout(() => { b.textContent = was; }, 1200); } }),
         el("button", { type: "button", text: "Reset", "aria-label": `Reset the ${NAMES[name]} row`, onclick: () => { pictures[name] = ""; try { chrome.storage.local.remove("rowPicture:" + name); } catch {} save(name, DEFAULT); fill(panel, name); panel.querySelector("input:checked").focus(); } }))].filter(Boolean));
@@ -221,12 +303,15 @@
     }
     fill(panel, name);
     panel.showPopover();
-    const b = btn.getBoundingClientRect(), p = panel.getBoundingClientRect();
-    panel.style.left = Math.max(8, Math.min(b.left, innerWidth - p.width - 8)) + "px";
-    panel.style.top = Math.max(8, Math.min(b.bottom + 8, innerHeight - p.height - 8)) + "px";
+    panel.place = () => { // again whenever the panel grows, so it never runs off the screen
+      const b = btn.getBoundingClientRect(), p = panel.getBoundingClientRect();
+      panel.style.left = Math.max(8, Math.min(b.left, innerWidth - p.width - 8)) + "px";
+      panel.style.top = Math.max(8, Math.min(b.bottom + 8, innerHeight - p.height - 8)) + "px";
+    };
+    panel.place();
     panel.focus({ preventScroll: true });
   }
-  const button = name => el("button", { type: "button", text: "customise", "aria-haspopup": "dialog", "aria-label": `Customise the ${NAMES[name]} row`, onclick: e => open(e.currentTarget, name) });
+  const button = (name, icon) => el("button", { type: "button", class: "ctl labelled", "aria-haspopup": "dialog", "aria-label": `Customise the ${NAMES[name]} row`, onclick: e => open(e.currentTarget, name) }, icon, "Customise");
 
   globalThis.YTH_ROWS = { css: css + panelCss, panelCss, start, apply, button, fill, NAMES };
 })();
