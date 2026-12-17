@@ -113,6 +113,7 @@ footer { padding: 12px 16px 8px; }
 .setup p { margin-top: 10px; line-height: 18px; text-wrap: pretty; }
 .setup p:empty { display: none; }
 .setup .rest { padding-top: 12px; }
+.setup .opts:has(> :nth-child(4)) { display: grid; grid-template-columns: 1fr 1fr; } /* four choices: two rows, so every name fits on one line */
 .setup .grp { margin-bottom: 12px; }
 .setup .file { width: 100%; min-height: 36px; margin-top: 10px; }
 .two { display: flex; gap: 8px; }

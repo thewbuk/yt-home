@@ -46,10 +46,10 @@
     };
     (async () => {
       E.setConfig(config());
-      const key = await Store.get("ranker") === "claude-api" ? await Store.get("apiKey") : null;
+      const ranker = await Store.get("ranker"), key = ranker in E.KEYED ? await Store.get("key:" + ranker) : null;
       const r = await E.discover({
         account: await Store.get("account"), events: await Store.get("events", []), state: await Store.get("state", {}), profile: await Store.get("profile"),
-        ask: key ? E.askClaudeApi(key) : null,
+        ask: key ? E.askWithKey(ranker, key) : null,
         save: (what, value) => what === "candidates" ? null : Store.set(what, value),
         log: (...a) => console.log(...a),
       }, { reprofile: fresh });
@@ -72,11 +72,12 @@
 
   self.YTH_LOCAL = {
     async health() {
-      const [feed, account, lastRun, rankError, ranker, key] = await Promise.all(["feed", "account", "lastRun", "rankError", "ranker", "apiKey"].map(k => Store.get(k)));
+      const [feed, account, lastRun, rankError, ranker, ...keys] = await Promise.all(["feed", "account", "lastRun", "rankError", "ranker", ...Object.keys(E.KEYED).map(k => "key:" + k)].map(k => Store.get(k)));
+      const rankers = { ...Object.fromEntries(Object.keys(E.KEYED).map((k, i) => [k, !!keys[i]])), none: true };
       const at = madeAt(feed);
       return { ok: true, feedAt: feed?.generatedAt ?? null, items: feed?.items?.length ?? 0, running, runStartedAt: running ? runStartedAt : null, lastRun, nextRunAt: at ? new Date(Math.max(Date.now(), at + EVERY)).toISOString() : null,
         account: account && { at: account.at, fullAt: account.fullAt, history: account.history.length, subscribed: account.subscribed.length },
-        ranker: ranker === "claude-api" && key ? "claude-api" : "none", rankers: { "claude-api": !!key, none: true }, rankError: rankError ?? "" };
+        ranker: rankers[ranker] ? ranker : "none", rankers, rankError: rankError ?? "" };
     },
     async feed(n) { maybeStart(); return E.visibleFeed(await Store.get("feed"), await Store.get("events", []), n); },
     run: async fresh => ({ ok: true, started: await start(fresh) }),

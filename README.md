@@ -43,9 +43,10 @@ Click the yt-home button in the toolbar, then Customise, then Setup. You choose 
 |---|---|---|
 | A score. It compares each video with the channels you watch most. | Free | All three |
 | Claude Code. Claude works out your interests and ranks the videos, using the [Claude Code](https://claude.com/claude-code) login on that machine. | Part of your Claude plan | This computer, another machine |
-| Claude API. The same, with your own [API key](https://platform.claude.com/settings/keys). | About one US cent per search | All three |
+| Claude API. The same, with your own [API key](https://platform.claude.com/settings/keys). It uses Claude Haiku. | About one US cent per search | All three |
+| OpenAI. The same with an [OpenAI key](https://platform.openai.com/api-keys). It uses gpt-5.4-mini. | About two US cents per search | All three |
 
-If Claude can't answer, the score takes over and the popup says why.
+If the AI can't answer, the score takes over and the popup says why.
 
 ### On this computer
 
@@ -57,7 +58,7 @@ bun tools/discover/autostart.ts
 
 It starts the server now and at every login, and restarts it if it crashes. To undo that, add `off` to the end. I've tested it on Windows and Linux. It has macOS support too, but nobody has tried it yet.
 
-To use an API key, put `ANTHROPIC_API_KEY=your-key` in a file called `.env` in the yt-home folder and run the command again.
+To use an API key, put `ANTHROPIC_API_KEY=your-key` or `OPENAI_API_KEY=your-key` in a file called `.env` in the yt-home folder and run the command again.
 
 ### On another machine
 
@@ -70,7 +71,7 @@ bash tools/discover/deploy.sh
 
 The script copies the server over, runs it as a systemd user service and makes a token for it. Reload the extension in `chrome://extensions` and it connects by itself. To have the server start at boot without you logging in, run `loginctl enable-linger` on it once.
 
-To connect a second browser, type the address and token into Setup. The token is in `~/.config/yt-home.env` on the server, and an API key goes in the same file.
+To connect a second browser, type the address and token into Setup. The token is in `~/.config/yt-home.env` on the server, and API keys go in the same file.
 
 ### Server settings
 
@@ -110,10 +111,10 @@ I don't run a server and there are no analytics, so nothing comes to me. This is
 - Discover keeps your watch history, subscriptions, Watch Later and home feed as lists of videos and channels. They stay in the extension if it runs in this browser, and go to your server if you run one. Your cookies and login never leave the browser.
 - YouTube gets signed-out searches based on what you watch, from your YouTube tab or your server.
 - [Tournesol](https://tournesol.app) is asked for its current recommendations. It isn't told anything about you.
-- Anthropic gets titles and channel names from your history if you use Claude. With "A score" it gets nothing.
+- Anthropic or OpenAI gets titles and channel names from your history if you choose one of them to pick the videos. With "A score" neither gets anything.
 - [DeArrow](https://dearrow.ajay.app) gets the ids of videos in the News and Discover rows and the popup. If you turn DeArrow off for a row, it gets nothing from that row.
 
-Your API key is stored in the extension, where the scripts on YouTube's page can't read it. It isn't encrypted, so anyone who can open your browser profile could find it.
+An API key you enter in Setup is stored in the extension, where the scripts on YouTube's page can't read it. It isn't encrypted, so anyone who can open your browser profile could find it.
 
 The extension talks to a server over plain HTTP with a token. Run it on a network you trust, and don't open the port to the internet.
 
@@ -132,7 +133,7 @@ extension/
   popup.*      the toolbar popup; setup.js is the Setup page, themes.css the themes
 tools/discover/
   engine.ts    one search: candidates, filter, score, rank
-  ask.ts       Claude API; llm.ts does the same with Claude Code
+  ask.ts       Claude API and OpenAI; llm.ts does the same with Claude Code
   server.ts    HTTP server, runs a search every 4 hours
   build.ts     turns engine.ts into extension/engine.js
 ```
@@ -145,7 +146,7 @@ Issues and pull requests are welcome.
 
 If something broke, say what you see and paste any `[yt-home]` lines from the browser console. Check them for personal data first.
 
-The news channel list in `filter.js` is mostly British, so channels from other countries would help. If you'd like something other than Claude to pick the videos, start in `tools/discover/ask.ts`. New popup themes and row styles are welcome too, as long as they have their own layout and don't copy a real brand.
+The news channel list in `filter.js` is mostly British, so channels from other countries would help. To add another AI that picks the videos, start in `tools/discover/ask.ts`. New popup themes and row styles are welcome too, as long as they have their own layout and don't copy a real brand.
 
 Most of it has no build step. Edit a file, reload the extension, then reload YouTube. The exception is the search: after changing a file in `tools/discover`, run `bun tools/discover/build.ts` to update `extension/engine.js`.
 

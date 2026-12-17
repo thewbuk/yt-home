@@ -2,7 +2,7 @@
 // Also schedules the discovery job (tools/discover/run.ts) every RUN_EVERY_H hours.
 //
 //   GET  /health            -> { ok, host, feedAt, items, running, runStartedAt, lastRun, nextRunAt, account, ranker, rankers, rankError }
-//   POST /settings          -> { ranker: "claude-code" | "claude-api" | "none" }, what picks the videos
+//   POST /settings          -> { ranker: "claude-code" | "claude-api" | "openai" | "none" }, what picks the videos
 //   GET  /feed?n=24         -> { generatedAt, items: [...] } minus dismissed videos/channels and clicked videos
 //   POST /events            -> body: event or event[]; appended to data/discover/events.jsonl
 //   POST /run[?quick=1|fresh=1] -> start a discovery run now (single-flight); fresh = rebuild the interest profile

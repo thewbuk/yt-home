@@ -10,8 +10,11 @@
     computer: ["On this computer", "A small server that keeps looking with the browser closed. Can use Claude Code."],
     server: ["On another machine", "The same server, say on a Raspberry Pi."],
   };
-  const PICKERS = { none: "A score", "claude-code": "Claude Code", "claude-api": "Claude API" };
-  const WHY = { key: "Claude didn't accept the key.", credit: "The key's account is out of credit.", limit: "The key has hit its rate limit.", busy: "Claude's servers were busy.", network: "Couldn't reach Claude.", login: "Claude Code needs a new login there.", missing: "Claude Code isn't installed there.", refused: "Claude turned the request down.", other: "Claude gave no usable answer." };
+  const PICKERS = { none: "A score", "claude-code": "Claude Code", "claude-api": "Claude API", openai: "OpenAI" };
+  const KEYED = { "claude-api": { who: "Claude", cost: "about one US cent", env: "ANTHROPIC_API_KEY", hint: "sk-ant-…" }, openai: { who: "OpenAI", cost: "about two US cents", env: "OPENAI_API_KEY", hint: "sk-proj-…" } };
+  const WHO = { "claude-code": "Claude Code", "claude-api": "Claude", openai: "OpenAI" };
+  /** Why the AI failed, in a sentence. */
+  const WHY = (reason, ranker) => { const who = WHO[ranker] || "The AI"; return ({ key: `${who} didn't accept the key.`, credit: "The key's account is out of credit.", limit: "The key has hit its rate limit.", busy: `${who}'s servers were busy.`, network: `Couldn't reach ${who}.`, login: "Claude Code needs a new login there.", missing: "Claude Code isn't installed there.", refused: `${who} turned the request down.`, model: `This key can't use the model yt-home asks for.` })[reason] || `${who} gave no usable answer.`; };
 
   let page, after, now, place, picker, note = "", keyNote = "", changing = false, busy = false;
   const name = () => now.health.name || "the server";
@@ -26,7 +29,7 @@
     busy = true; note = to.mode === "browser" ? "" : "Connecting…"; draw();
     const r = await send({ type: "setup:place", ...to });
     busy = false;
-    if (r?.ok) { await load(); if (!now.health.feedAt && !now.health.running) { send({ type: "discover:refresh" }); note = "Connected. The first search has started and takes about two minutes."; } else note = "Connected."; after(); }
+    if (r?.ok) { await load(); if (!now.health.feedAt && !now.health.running) { send({ type: "discover:refresh" }); note = `${to.mode === "browser" ? "Discover runs here now." : "Connected."} The first search has started and takes about two minutes.`; } else note = to.mode === "browser" ? "Discover runs here now." : "Connected."; after(); }
     else note = { address: "That doesn't look like an address. Try 192.168.1.20 or pi.local.", token: "The server answered but refused the token.", other: "Something answered there, but it isn't the yt-home server." }[r?.reason] || (to.mode === "computer" ? "" : "Nothing answered at that address on port 7777.");
     draw();
   }
@@ -56,22 +59,23 @@
   }
   function pickerDetails() {
     const h = now.health, browser = now.mode === "browser", ready = h.rankers?.[picker];
-    const titles = "Claude reads your recent video titles";
+    const reads = who => `${who} reads your recent video titles and chooses the picks.`;
     if (picker === "none") return [p("Free, with no AI. Videos are ordered by how closely they match what you watch.")];
-    const failed = ready && h.ranker === picker && h.rankError ? status(`${WHY[h.rankError] || WHY.other} The last picks are in score order.`) : null;
-    if (picker === "claude-code") return [p(ready ? `${titles} and chooses the picks. Uses the Claude Code login on ${name()}.` : `Install Claude Code on ${name()} and sign in, then choose this again.`), failed];
-    const cost = `${titles} and chooses the picks. A search costs about one US cent.`;
-    if (!browser) return [p(ready ? cost : `Add ANTHROPIC_API_KEY=your-key to ${now.mode === "computer" ? "a file called .env in the yt-home folder, then run the command that started the server again" : "~/.config/yt-home.env on the server, then restart it"}.`), failed];
-    if (now.hasKey) return [p(cost), failed, keyNote ? status(keyNote) : null, button("Remove the key", async () => { await send({ type: "setup:key", key: "" }); await send({ type: "setup:ranker", ranker: "none" }); await load(); draw(); after(); })];
-    const [line, key] = field("API key", { type: "password", placeholder: "sk-ant-…" });
+    const failed = ready && h.ranker === picker && h.rankError ? status(`${WHY(h.rankError, picker)} The last picks are in score order.`) : null;
+    if (picker === "claude-code") return [p(ready ? `${reads("Claude")} Uses the Claude Code login on ${name()}.` : `Install Claude Code on ${name()} and sign in, then choose this again.`), failed];
+    const k = KEYED[picker], cost = `${reads(k.who)} A search costs ${k.cost}.`;
+    if (!browser) return [p(ready ? cost : `Add ${k.env}=your-key to ${now.mode === "computer" ? "a file called .env in the yt-home folder, then run the command that started the server again" : "~/.config/yt-home.env on the server, then restart it"}.`), failed];
+    const forget = async () => { await send({ type: "setup:key", ranker: picker, key: "" }); await send({ type: "setup:ranker", ranker: "none" }); await load(); draw(); after(); };
+    if (now.hasKey?.[picker]) return [p(cost), failed, keyNote ? status(keyNote) : null, button("Remove the key", forget)];
+    const [line, key] = field("API key", { type: "password", placeholder: k.hint });
     const go = async () => {
       const value = key.value.trim();
       if (!value) return key.focus();
       save.textContent = "Checking…"; save.disabled = true;
-      const r = await send({ type: "setup:key", key: value });
-      if (r?.ok) { keyNote = "Key saved. It's used from the next search."; await load(); draw(); after(); return; }
+      const r = await send({ type: "setup:key", ranker: picker, key: value });
+      if (r?.ok) { keyNote = "Key saved. It's used from the next search."; await load(true); draw(); after(); return; }
       save.textContent = "Save"; save.disabled = false;
-      msg.textContent = WHY[r?.reason] || WHY.network; key.focus();
+      msg.textContent = WHY(r?.reason || "network", picker); key.focus();
     };
     const save = button("Save", go), msg = status("");
     onEnter([key], go);

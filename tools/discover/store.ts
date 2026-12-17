@@ -2,7 +2,7 @@
 import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { mergeAccount, type Account } from "./account";
-import { askClaudeApi, type Ask } from "./ask";
+import { askWithKey, KEYED, type Ask, type Keyed } from "./ask";
 import { askClaudeCode, claudeCodeInstalled } from "./llm";
 import { setConfig } from "./config";
 import type { Ev } from "./events";
@@ -40,13 +40,13 @@ export function readEvents(): Ev[] {
 export const addEvents = (list: Ev[]) => { if (list.length) appendFileSync(file("events.jsonl"), list.map(e => JSON.stringify(e)).join("\n") + "\n"); };
 
 // ---------- who picks the videos ----------
-// Chosen in the popup and kept in settings.json. Until then: Claude Code if it is installed, else the score. An API key is
-// never used unasked, because it costs money.
-export type Ranker = "claude-code" | "claude-api" | "none";
-export const available = () => ({ "claude-code": claudeCodeInstalled(), "claude-api": !!process.env.ANTHROPIC_API_KEY, none: true });
+// Chosen in the popup and kept in settings.json. Until then: Claude Code if it is installed, else the score. An API key
+// (Claude or OpenAI) is never used unasked, because it costs money.
+export type Ranker = "claude-code" | Keyed | "none";
+export const available = () => ({ "claude-code": claudeCodeInstalled(), "claude-api": !!process.env.ANTHROPIC_API_KEY, openai: !!process.env.OPENAI_API_KEY, none: true });
 export function ranker(): Ranker {
   const can = available(), want = readJson<{ ranker?: Ranker }>("settings.json", {}).ranker;
   return want && want in can ? want : can["claude-code"] ? "claude-code" : "none";
 }
 export const setRanker = (r: Ranker) => writeJson("settings.json", { ...readJson("settings.json", {}), ranker: r });
-export const makeAsk = (r: Ranker): Ask | null => r === "claude-code" ? askClaudeCode() : r === "claude-api" ? askClaudeApi(process.env.ANTHROPIC_API_KEY ?? "") : null;
+export const makeAsk = (r: Ranker): Ask | null => r === "claude-code" ? askClaudeCode() : r in KEYED ? askWithKey(r as Keyed, process.env[KEYED[r as Keyed].env] ?? "") : null;

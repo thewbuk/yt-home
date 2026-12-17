@@ -278,8 +278,10 @@ ${lines}`;
 
   // tools/discover/ask.ts
   var newStats = () => ({ calls: 0, costUsd: 0, ms: 0, inTok: 0, outTok: 0, thinkTok: 0 });
-  var API_MODEL = "claude-haiku-5-5";
-  var USD_PER_MTOK = { in: 0.1, out: 0.5 };
+  var KEYED = {
+    "claude-api": { label: "Claude", model: "claude-haiku-5-5", usd: { in: 0.1, out: 0.5 }, env: "ANTHROPIC_API_KEY" },
+    openai: { label: "OpenAI", model: "gpt-5.4-mini", usd: { in: 0.75, out: 4.5 }, env: "OPENAI_API_KEY" }
+  };
 
   class AskError extends Error {
     reason;
@@ -288,67 +290,117 @@ ${lines}`;
       this.reason = reason;
     }
   }
-  function askClaudeApi(key) {
-    const stats = newStats();
+  var httpReason = (status, e) => status === 401 || status === 403 ? "key" : status === 402 || /credit balance|insufficient_quota|billing/i.test(`${e?.message} ${e?.code} ${e?.type}`) ? "credit" : status === 429 ? "limit" : status >= 500 ? "busy" : "other";
+  async function events(r, on) {
+    const dec = new TextDecoder;
+    let buf = "";
+    for (const reader = r.body.getReader();; ) {
+      const { done, value } = await reader.read();
+      buf += dec.decode(value, { stream: !done });
+      const lines = buf.split(`
+`);
+      buf = lines.pop();
+      for (const l of lines)
+        if (l.startsWith("data:") && l.slice(5).trim() !== "[DONE]")
+          on(l.slice(5));
+      if (done)
+        break;
+    }
+  }
+  function keyedAsk(which, call) {
+    const { label, usd } = KEYED[which], stats = newStats();
     const ask = async (system, prompt, schema) => {
       const t0 = performance.now();
-      let r;
       try {
-        r = await fetch("https://api.anthropic.com/v1/messages", {
-          method: "POST",
-          signal: AbortSignal.timeout(240000),
-          headers: { "content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true" },
-          body: JSON.stringify({ model: API_MODEL, max_tokens: 32000, stream: true, system, messages: [{ role: "user", content: prompt }], output_config: { effort: "low", format: { type: "json_schema", schema } } })
+        const text = await call(system, prompt, schema, stats).catch(async (e) => {
+          if (!(e instanceof AskError) || !["busy", "network"].includes(e.reason))
+            throw e;
+          await new Promise((r) => setTimeout(r, 3000));
+          return call(system, prompt, schema, stats);
         });
-      } catch (e) {
-        throw new AskError("network", `Claude API: ${e}`);
+        return JSON.parse(text);
+      } finally {
+        stats.calls++;
+        stats.ms += performance.now() - t0;
+        stats.costUsd = (stats.inTok * usd.in + stats.outTok * usd.out) / 1e6;
       }
-      if (!r.ok) {
-        const e = (await r.json().catch(() => null))?.error ?? {};
-        const reason = r.status === 401 || r.status === 403 ? "key" : /credit balance/i.test(e.message ?? "") || r.status === 402 ? "credit" : r.status === 429 ? "limit" : r.status >= 500 ? "busy" : "other";
-        throw new AskError(reason, `Claude API ${r.status}: ${e.message ?? "no details"}`);
-      }
-      let text = "", stop = "", buf = "";
-      const dec = new TextDecoder;
-      const event = (line) => {
-        if (!line.startsWith("data:"))
-          return;
-        const j = JSON.parse(line.slice(5));
-        if (j.type === "message_start")
-          stats.inTok += j.message?.usage?.input_tokens ?? 0;
-        else if (j.type === "content_block_delta" && j.delta?.type === "text_delta")
-          text += j.delta.text;
-        else if (j.type === "message_delta") {
-          stop = j.delta?.stop_reason ?? stop;
-          stats.outTok += j.usage?.output_tokens ?? 0;
-        } else if (j.type === "error")
-          throw new AskError(j.error?.type === "overloaded_error" ? "busy" : "other", `Claude API: ${j.error?.message}`);
-      };
-      for (const reader = r.body.getReader();; ) {
-        const { done, value } = await reader.read();
-        buf += dec.decode(value, { stream: !done });
-        const lines = buf.split(`
-`);
-        buf = lines.pop();
-        lines.forEach(event);
-        if (done)
-          break;
-      }
-      stats.calls++;
-      stats.ms += performance.now() - t0;
-      stats.costUsd = (stats.inTok * USD_PER_MTOK.in + stats.outTok * USD_PER_MTOK.out) / 1e6;
-      if (stop === "refusal")
-        throw new AskError("refused", "Claude declined the request");
-      if (stop !== "end_turn")
-        throw new AskError("other", `Claude stopped early (${stop || "connection closed"})`);
-      return JSON.parse(text);
     };
-    return Object.assign(ask, { stats });
+    return Object.assign(ask, { stats, label });
   }
-  async function checkKey(key) {
+  async function post(label, url, headers, body) {
+    let r;
     try {
-      const r = await fetch(`https://api.anthropic.com/v1/models/${API_MODEL}`, { signal: AbortSignal.timeout(15000), headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true" } });
-      return r.ok ? "" : r.status === 401 || r.status === 403 ? "key" : r.status === 429 ? "limit" : "busy";
+      r = await fetch(url, { method: "POST", signal: AbortSignal.timeout(240000), headers: { "content-type": "application/json", ...headers }, body: JSON.stringify(body) });
+    } catch (e) {
+      throw new AskError("network", `${label}: ${e}`);
+    }
+    if (!r.ok) {
+      const e = (await r.json().catch(() => null))?.error ?? {};
+      throw new AskError(httpReason(r.status, e), `${label} ${r.status}: ${e.message ?? "no details"}`);
+    }
+    return r;
+  }
+  var askClaudeApi = (key) => keyedAsk("claude-api", async (system, prompt, schema, stats) => {
+    const r = await post("Claude API", "https://api.anthropic.com/v1/messages", { "x-api-key": key, "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true" }, { model: KEYED["claude-api"].model, max_tokens: 32000, stream: true, system, messages: [{ role: "user", content: prompt }], output_config: { effort: "low", format: { type: "json_schema", schema } } });
+    let text = "", stop = "";
+    await events(r, (data) => {
+      const j = JSON.parse(data);
+      if (j.type === "message_start")
+        stats.inTok += j.message?.usage?.input_tokens ?? 0;
+      else if (j.type === "content_block_delta" && j.delta?.type === "text_delta")
+        text += j.delta.text;
+      else if (j.type === "message_delta") {
+        stop = j.delta?.stop_reason ?? stop;
+        stats.outTok += j.usage?.output_tokens ?? 0;
+      } else if (j.type === "error")
+        throw new AskError(j.error?.type === "overloaded_error" ? "busy" : "other", `Claude API: ${j.error?.message}`);
+    });
+    if (stop === "refusal")
+      throw new AskError("refused", "Claude declined the request");
+    if (stop !== "end_turn")
+      throw new AskError("other", `Claude stopped early (${stop || "connection closed"})`);
+    return text;
+  });
+  var askOpenAI = (key) => keyedAsk("openai", async (system, prompt, schema, stats) => {
+    const r = await post("OpenAI", "https://api.openai.com/v1/chat/completions", { authorization: `Bearer ${key}` }, {
+      model: KEYED.openai.model,
+      stream: true,
+      stream_options: { include_usage: true },
+      reasoning_effort: "low",
+      max_completion_tokens: 32000,
+      messages: [{ role: "system", content: system }, { role: "user", content: prompt }],
+      response_format: { type: "json_schema", json_schema: { name: "answer", strict: true, schema } }
+    });
+    let text = "", stop = "", refusal = "";
+    await events(r, (data) => {
+      const j = JSON.parse(data), c = j.choices?.[0];
+      if (j.error)
+        throw new AskError("other", `OpenAI: ${j.error.message}`);
+      if (c?.delta?.content)
+        text += c.delta.content;
+      if (c?.delta?.refusal)
+        refusal += c.delta.refusal;
+      if (c?.finish_reason)
+        stop = c.finish_reason;
+      if (j.usage) {
+        stats.inTok += j.usage.prompt_tokens ?? 0;
+        stats.outTok += j.usage.completion_tokens ?? 0;
+        stats.thinkTok += j.usage.completion_tokens_details?.reasoning_tokens ?? 0;
+      }
+    });
+    if (refusal || stop === "content_filter")
+      throw new AskError("refused", `OpenAI declined the request${refusal ? `: ${refusal.slice(0, 120)}` : ""}`);
+    if (stop !== "stop")
+      throw new AskError("other", `OpenAI stopped early (${stop || "connection closed"})`);
+    return text;
+  });
+  var askWithKey = (which, key) => which === "openai" ? askOpenAI(key) : askClaudeApi(key);
+  async function checkKey(which, key) {
+    const { model } = KEYED[which];
+    const [url, headers] = which === "openai" ? [`https://api.openai.com/v1/models/${model}`, { authorization: `Bearer ${key}` }] : [`https://api.anthropic.com/v1/models/${model}`, { "x-api-key": key, "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true" }];
+    try {
+      const r = await fetch(url, { signal: AbortSignal.timeout(15000), headers });
+      return r.ok ? "" : r.status === 404 ? "model" : httpReason(r.status, (await r.json().catch(() => null))?.error);
     } catch {
       return "network";
     }
@@ -465,15 +517,15 @@ ${lines}`;
     let profile = io.profile;
     let rankError = "";
     if (!profile || profile.fallback && io.ask || opts.reprofile || !opts.quick && Date.now() - Date.parse(profile.builtAt) > 7 * DAY) {
-      log(io.ask ? "profile: asking Claude…" : "profile: building without Claude…");
+      log(io.ask ? `profile: asking ${io.ask.label}…` : "profile: building without AI…");
       try {
         if (!io.ask)
-          throw new Error("ranking without Claude");
+          throw new Error("ranking without AI");
         profile = await buildProfile(hist, subs, io.ask);
       } catch (e) {
         if (io.ask)
           rankError = reasonOf(e);
-        log(`profile: ${io.ask ? "Claude failed, " : ""}${profile && !profile.fallback ? "keeping the previous one" : "using your most-watched channels instead"}:`, String(e).slice(0, 160));
+        log(`profile: ${io.ask ? `${io.ask.label} failed, ` : ""}${profile && !profile.fallback ? "keeping the previous one" : "using your most-watched channels instead"}:`, String(e).slice(0, 160));
         if (!profile || profile.fallback)
           profile = fallbackProfile(hist);
       }
@@ -790,7 +842,7 @@ Recently clicked from this row: ${clicks.join(" | ")}` : ""}
         const r = await io.ask("You are a precise video curator. Output compact JSON only, no markdown.", prompt, PICKS_SCHEMA);
         picks = (r.picks ?? []).filter((p) => Number.isInteger(p.i) && short[p.i]);
         rankError = "";
-        log(`rank: Claude picked ${picks.length}/${short.length}`);
+        log(`rank: ${io.ask.label} picked ${picks.length}/${short.length}`);
       } catch (e) {
         rankError = reasonOf(e);
         log("rank failed, using the score order:", String(e).slice(0, 160));
@@ -961,5 +1013,5 @@ Recently clicked from this row: ${clicks.join(" | ")}` : ""}
   }
 
   // tools/discover/browser.ts
-  globalThis.YTH_ENGINE = { discover, Abort, mergeAccount, cleanEvents, visibleFeed, askClaudeApi, checkKey, setConfig, setTransport };
+  globalThis.YTH_ENGINE = { discover, Abort, mergeAccount, cleanEvents, visibleFeed, askWithKey, checkKey, KEYED, setConfig, setTransport };
 })();

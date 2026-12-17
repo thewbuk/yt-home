@@ -81,7 +81,7 @@ const offline = h => h?.reason === "token" ? `${cap(server)} refused the token. 
 const FAILED = { tab: "Open YouTube first. The search runs through that tab.", history: "Discover needs your watch history, at least 50 videos. Are you signed in to YouTube?", youtube: "YouTube gave almost no results. Try again later." };
 const doing = h => h?.mode === "browser" ? (state === "reading" ? "Reading your watch history…" : "Looking for new videos. Keep YouTube open.") : state === "reading" ? `Sending your watch history to ${server}…` : `${cap(server)} is looking for new videos…`;
 const by = h => h.mode === "browser" ? "Found" : `Found by ${server}`;
-const next = h => h.rankError ? ` ${YTH_SETUP.WHY[h.rankError] || YTH_SETUP.WHY.other}` : !h.nextRunAt ? "" : h.mode === "browser" && Date.parse(h.nextRunAt) <= Date.now() + 60e3 ? " Looks again when you open YouTube." : ` Next look at ${time(h.nextRunAt)}.`;
+const next = h => h.rankError ? ` ${YTH_SETUP.WHY(h.rankError, h.ranker)}` : !h.nextRunAt ? "" : h.mode === "browser" && Date.parse(h.nextRunAt) <= Date.now() + 60e3 ? " Looks again when you open YouTube." : ` Next look at ${time(h.nextRunAt)}.`;
 let state = "idle", note = "", poll = null, seenFeed; // undefined until the first answer, null = no picks yet
 function paint(h) {
   const b = $("run");

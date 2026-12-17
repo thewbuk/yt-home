@@ -4,15 +4,15 @@
 // 1. account    watch history, subscriptions, home, Watch Later, read by the extension in the signed-in YouTube page
 //               (account.ts). Nothing here needs a Google login.
 // 2. feedback   dismissed videos/channels, clicks -> affinities
-// 3. profile    8-12 learned interests named by Claude, or your most-watched channels without it (cached 7 days), plus
-//               the low-weight seeds from the config
+// 3. profile    8-12 learned interests named by the AI (Claude or OpenAI, see ask.ts), or your most-watched channels
+//               without one (cached 7 days), plus the low-weight seeds from the config
 // 4. candidates anonymous InnerTube: rotating searches per interest, topic searches from top channels' recent
 //               titles, related ("up next") of recent watches, Tournesol
 // 5. filter     watched / already in YT feeds / dismissed / blocked channels / Shorts / <8 min (unless clearly
 //               substantive) / benchmark & patch-test spam / shown too often
 // 6. score      hand-tuned score x feedback affinities -> near-duplicate collapse (Jaccard > 0.5)
 // 7. enrich     shortlist only: subscriber counts (cached 30 days), original titles via oEmbed
-// 8. rank       diversity (gaming <= 8 in shortlist) -> Claude, when there is one -> interleave, caps (gaming <= 4 of 40)
+// 8. rank       diversity (gaming <= 8 in shortlist) -> the AI, when there is one -> interleave, caps (gaming <= 4 of 40)
 // 9. output     the feed, candidates for tuning, and the state the next run needs
 import { search, related, channelSubs, oembedTitle, sleep, SEARCH, stats as itStats, type Video } from "./innertube";
 import { buildProfile, fallbackProfile, channelCounts, matchInterest, withSeeds, tokens, jaccard, type Profile } from "./profile";
@@ -39,7 +39,7 @@ export type IO = {
   events: Ev[];
   state: State; // {} on the first run
   profile: Profile | null;
-  ask: Ask | null; // null: no Claude
+  ask: Ask | null; // null: no AI
   save(what: "profile" | "candidates" | "feed" | "state", value: any): unknown;
   log(...a: unknown[]): void;
 };
@@ -118,13 +118,13 @@ export async function discover(io: IO, opts: Opts = {}) {
   let profile = io.profile;
   let rankError = "";
   if (!profile || (profile.fallback && io.ask) || opts.reprofile || (!opts.quick && Date.now() - Date.parse(profile.builtAt) > 7 * DAY)) {
-    log(io.ask ? "profile: asking Claude…" : "profile: building without Claude…");
+    log(io.ask ? `profile: asking ${io.ask.label}…` : "profile: building without AI…");
     try {
-      if (!io.ask) throw new Error("ranking without Claude");
+      if (!io.ask) throw new Error("ranking without AI");
       profile = await buildProfile(hist, subs, io.ask);
     } catch (e) {
       if (io.ask) rankError = reasonOf(e);
-      log(`profile: ${io.ask ? "Claude failed, " : ""}${profile && !profile.fallback ? "keeping the previous one" : "using your most-watched channels instead"}:`, String(e).slice(0, 160));
+      log(`profile: ${io.ask ? `${io.ask.label} failed, ` : ""}${profile && !profile.fallback ? "keeping the previous one" : "using your most-watched channels instead"}:`, String(e).slice(0, 160));
       if (!profile || profile.fallback) profile = fallbackProfile(hist);
     }
   }
@@ -393,7 +393,7 @@ export async function discover(io: IO, opts: Opts = {}) {
       const r: { picks: Pick[] } = await io.ask("You are a precise video curator. Output compact JSON only, no markdown.", prompt, PICKS_SCHEMA);
       picks = (r.picks ?? []).filter(p => Number.isInteger(p.i) && short[p.i]);
       rankError = "";
-      log(`rank: Claude picked ${picks.length}/${short.length}`);
+      log(`rank: ${io.ask.label} picked ${picks.length}/${short.length}`);
     } catch (e) { rankError = reasonOf(e); log("rank failed, using the score order:", String(e).slice(0, 160)); }
   }
   phase("rank");

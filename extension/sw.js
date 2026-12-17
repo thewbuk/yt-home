@@ -114,7 +114,7 @@ function serverUrl(text) {
 const setup = {
   async get() {
     const p = await place(), saved = await Store.get("server") ?? DEPLOYED ?? {};
-    return { mode: p.mode, host: saved.url ? new URL(saved.url).hostname : "", hasToken: !!saved.token, hasKey: !!(await Store.get("apiKey")), health: await health() }; // never the token or the key themselves
+    return { mode: p.mode, host: saved.url ? new URL(saved.url).hostname : "", hasToken: !!saved.token, hasKey: Object.fromEntries(await Promise.all(Object.keys(self.YTH_ENGINE.KEYED).map(async k => [k, !!(await Store.get("key:" + k))]))), health: await health() }; // never the token or the key themselves
   },
   /** Moves Discover somewhere else. A server has to answer first; until it does, nothing changes. */
   async place({ mode, host, token }) {
@@ -135,12 +135,14 @@ const setup = {
     if (before.mode !== next.mode || before.url !== next.url) await chrome.storage.local.remove("discoverFeed"); // the old place's picks
     return { ok: true };
   },
-  async key({ key }) {
-    if (!key) { await Store.set("apiKey", null); return { ok: true }; }
-    const reason = await self.YTH_ENGINE.checkKey(key);
+  /** Saves, or with no key removes, the API key for "claude-api" or "openai". It is checked first, which costs nothing. */
+  async key({ ranker, key }) {
+    if (!(ranker in self.YTH_ENGINE.KEYED)) return { ok: false, reason: "other" };
+    if (!key) { await Store.set("key:" + ranker, null); return { ok: true }; }
+    const reason = await self.YTH_ENGINE.checkKey(ranker, key);
     if (reason) return { ok: false, reason };
-    await Store.set("apiKey", key);
-    await LOCAL.setRanker("claude-api");
+    await Store.set("key:" + ranker, key);
+    await LOCAL.setRanker(ranker);
     return { ok: true };
   },
   ranker: async ({ ranker }) => (await backend()).setRanker(ranker),

@@ -36,5 +36,5 @@ export function askClaudeCode(): Ask {
     const body = m[1]!.trim();
     return JSON.parse(body.slice(body.search(/[\[{]/)));
   };
-  return Object.assign(ask, { stats });
+  return Object.assign(ask, { stats, label: "Claude Code" });
 }
