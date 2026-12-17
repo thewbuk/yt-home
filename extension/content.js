@@ -210,6 +210,8 @@
     const btn = el("button", { class: "info", title: "What yt-home changed", "aria-label": "What yt-home changed", popovertarget: "yth-stats", text: "i" });
     return el("span", { class: "infowrap" }, btn, pop);
   }
+  const Rows = globalThis.YTH_ROWS; // rows.js
+  const minutes = d => { const p = String(d || "").split(":").map(Number); return p.length > 1 && p.every(Number.isFinite) ? Math.max(1, Math.round(p.reduce((a, x) => a * 60 + x, 0) / 60)) : 0; };
   // ---------- Discover (discovery server, reached through the service worker) ----------
   let discover = [];
   let discoverAt = 0;
@@ -461,7 +463,7 @@
   window.addEventListener("scroll", () => host?.shadowRoot.getElementById("yth-menu")?.hidePopover?.(), { passive: true });
 
   function discoverCard(it) {
-    return el("div", { class: "dcard" },
+    return el("div", { class: "dcard", style: "--min:" + minutes(it.duration) },
       el("a", { class: "yth-card", href: "/watch?v=" + it.id, "data-yth-id": it.id, onclick: () => sendEvents([evOf("click", it)]) },
         el("div", { class: "thumb" }, daImg(it.id), it.duration ? el("span", { class: "dur", text: it.duration }) : null),
         daTitleEl(it.id, it.title),
@@ -472,7 +474,7 @@
         el("button", { class: "x", title: "Never show this channel", text: "⊘", onclick: e => { e.preventDefault(); dismiss(it, true); } })));
   }
   function newsCard(d) {
-    return el("a", { class: "yth-card", href: `/watch?v=${d.id}`, "data-yth-id": d.id },
+    return el("a", { class: "yth-card", href: `/watch?v=${d.id}`, "data-yth-id": d.id, style: "--min:" + minutes(d.duration) },
       el("div", { class: "thumb" }, daImg(d.id), d.duration ? el("span", { class: "dur", text: d.duration }) : null),
       daTitleEl(d.id, d.title),
       el("div", { class: "m", text: [d.channel, d.views, d.age].filter(Boolean).join(" · ") }));
@@ -516,16 +518,19 @@
     setTimeout(update, 50); setTimeout(update, 1000); // rAF never fires in background tabs
     return wrap;
   }
-  function section(title, key, items, makeCard, emptyText, extra) {
+  function section(name, title, key, items, makeCard, emptyText, extra) {
     const collapsed = LS.read(key, false);
-    return el("section", {},
+    const s = el("section", {},
       el("div", { class: "hdr" },
         el("h2", { text: title + (items.length ? ` · ${items.length}` : "") }),
         el("button", { text: collapsed ? "show" : "hide", onclick: () => { LS.write(key, !collapsed); render(); } }),
+        Rows.button(name),
         extra || null),
       items.length
         ? scroller(el("div", { class: "row" }, items.map(makeCard)), collapsed)
         : el("div", { class: collapsed ? "empty collapsed" : "empty", text: emptyText }));
+    Rows.apply(s, name);
+    return s;
   }
   const contentSig = () => JSON.stringify([settings.news, settings.discover, refreshing, refreshNote, brandRev, news.slice(0, NEWS_MAX).map(n => n.id), discover.slice(0, DISC_MAX).map(d => d.id), LS.read("yth:newsCollapsed", false), LS.read("yth:discCollapsed", false)]);
   function render() {
@@ -553,14 +558,16 @@
     host.dataset.builds = String(+(host.dataset.builds || 0) + 1);
     const keep = [...root.querySelectorAll(".row")].map(r => r.scrollLeft);
     root.replaceChildren(
-      el("style", { text: CSS }),
-      settings.news ? section("News", "yth:newsCollapsed", news.slice(0, NEWS_MAX), newsCard, "No unseen news right now.", statsInfo()) : "",
-      settings.discover ? section("Discover", "yth:discCollapsed", discover.slice(0, DISC_MAX), discoverCard, "Nothing new yet. The discovery server looks for new videos every 4 hours.", refreshBtn()) : "");
+      el("style", { text: CSS + Rows.css }),
+      settings.news ? section("news", "News", "yth:newsCollapsed", news.slice(0, NEWS_MAX), newsCard, "No unseen news right now.", statsInfo()) : "",
+      settings.discover ? section("discover", "Discover", "yth:discCollapsed", discover.slice(0, DISC_MAX), discoverCard, "Nothing new yet. The discovery server looks for new videos every 4 hours.", refreshBtn()) : "");
     root.querySelectorAll(".dcard a.yth-card").forEach(c => dio.observe(c));
     root.querySelectorAll(".row").forEach((r, i) => { if (keep[i]) r.scrollLeft = keep[i]; });
   }
 
   onSettings = render;
+  // A new look restyles the rows where they are, so the scroll position and the open panel survive.
+  Rows.start(() => host?.shadowRoot.querySelectorAll("section").forEach(s => { Rows.apply(s, s.dataset.row); s.querySelector(".row")?.dispatchEvent(new Event("scroll")); }));
 
   // The popup shows what was hidden on the last home load.
   let statsTimer = null;

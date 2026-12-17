@@ -4,7 +4,7 @@ A browser extension that stops the YouTube home page showing you the same videos
 
 ![The popup in its four themes: Album, Tapes, Track and Slides](docs/looks.png)
 
-The videos in the picture are made up.
+The videos in these pictures are made up.
 
 ## Why I built it
 
@@ -56,7 +56,15 @@ The script copies the server over SSH, runs it as a systemd user service and set
 
 Copy `tools/discover/config.example.json` to `data/discover/config.json` to set your region and languages. You can also list interests there that you always want included.
 
-## Themes
+## Change how the rows look
+
+Click "customise" next to News or Discover on the YouTube home page. Each row has its own settings, and changes show up straight away.
+
+![News and Discover rows with different styles and backgrounds](docs/rows.png)
+
+You can pick one of five styles, use your own colour or picture as the background, and make the cards smaller or bigger. With your own colour, the text turns black or white so you can still read it. Pictures are stored in the extension and aren't uploaded anywhere.
+
+## Popup themes
 
 Choose one from the Theme menu at the bottom of the popup. They differ in layout as well as colour.
 
@@ -86,6 +94,7 @@ The extension talks to your server over plain HTTP with a token. Run it on a net
 extension/
   main.js      runs in the page, filters YouTube's feed data before YouTube draws it
   filter.js    the rules (pure functions)
+  rows.js      styles, backgrounds and the customise panel for the two rows
   content.js   counts what you've seen, draws the News and Discover rows
   sw.js        the only part that talks to the server
   popup.*      the toolbar popup; themes.css holds the themes
@@ -103,7 +112,7 @@ Issues and pull requests are welcome.
 
 If something broke, say what you see and paste any `[yt-home]` lines from the browser console. Check them for personal data first.
 
-The news channel list in `filter.js` is mostly British, so channels from other countries would help. If you'd like a ranker other than Claude, `tools/discover/llm.ts` is the place to add it. New themes are welcome too, as long as they have their own layout and don't copy a real brand.
+The news channel list in `filter.js` is mostly British, so channels from other countries would help. If you'd like a ranker other than Claude, `tools/discover/llm.ts` is the place to add it. New popup themes and row styles are welcome too, as long as they have their own layout and don't copy a real brand.
 
 There's no build step. Edit a file, reload the extension, then reload YouTube.
 
