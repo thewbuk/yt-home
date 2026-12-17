@@ -62,9 +62,9 @@ Choose one from the Theme menu at the bottom of the popup. They differ in layout
 
 | Theme | What you get |
 |---|---|
+| Album (default) | Two columns of pictures. |
 | Tapes | A list with pictures. The label colour is the topic. |
 | Track | Titles only, so the most videos fit. The yellow line is the running time. |
-| Album | Two columns of pictures. |
 | Slides | One big picture at a time. |
 
 To add your own, write a `[data-theme="yours"]` block in `extension/themes.css`. Then add its name to `THEMES` in `popup.js` and an `<option>` in `popup.html`.

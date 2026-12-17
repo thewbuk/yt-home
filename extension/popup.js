@@ -3,9 +3,9 @@ const $ = id => document.getElementById(id);
 const send = m => chrome.runtime.sendMessage(m).catch(() => null);
 const DEFAULTS = { enabled: true, news: true, discover: true };
 const LABELS = ["#ffffff", "#ffe14a", "#8fe3c0", "#9ad4ff", "#ffc2dc", "#d9ee6b"]; // all ≥ 9:1 with the ink
-const THEMES = ["tapes", "track", "album", "slides"];
+const THEMES = ["album", "tapes", "track", "slides"];
 function setTheme(t) {
-  if (!THEMES.includes(t)) t = "tapes";
+  if (!THEMES.includes(t)) t = "album";
   document.documentElement.dataset.theme = t;
   $("theme").value = t;
   return t;
