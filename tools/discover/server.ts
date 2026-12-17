@@ -6,8 +6,8 @@
 //   POST /events            -> body: event or event[]; appended to data/discover/events.jsonl
 //   POST /run[?quick=1|fresh=1] -> start a discovery run now (single-flight); fresh = rebuild the interest profile
 //
-//   POST /account           -> the signed-in lists (history, subscriptions, Watch Later...) the extension read in
-//                              Helium; parsed and kept in data/discover/account.json. No cookies ever leave the browser.
+//   POST /account           -> the signed-in lists (history, subscriptions, Watch Later...) the extension read
+//                              in the browser; parsed and kept in data/discover/account.json. Cookies stay in the browser.
 //
 // Same machine: bun tools/discover/server.ts. Another machine on your network: tools/discover/deploy.sh. Every request needs
 // "authorization: Bearer $YTH_TOKEN" when YTH_TOKEN is set; it must be set to listen beyond localhost.

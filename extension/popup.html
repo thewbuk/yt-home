@@ -25,12 +25,14 @@
     <button type="button" role="switch" data-k="news" aria-checked="true"><span>News row</span><b></b></button>
     <button type="button" role="switch" data-k="discover" aria-checked="true"><span>Discover row</span><b></b></button>
   </div>
-  <div class="looks" role="radiogroup" aria-label="Look">
-    <button type="button" role="radio" data-theme="tapes">Tapes</button>
-    <button type="button" role="radio" data-theme="track">Track</button>
-    <button type="button" role="radio" data-theme="album">Album</button>
-    <button type="button" role="radio" data-theme="slides">Slides</button>
-  </div>
+  <label class="look">Theme
+    <select id="theme">
+      <option value="tapes">Tapes</option>
+      <option value="track">Track</option>
+      <option value="album">Album</option>
+      <option value="slides">Slides</option>
+    </select>
+  </label>
 </footer>
 <script src="popup.js"></script>
 </body>

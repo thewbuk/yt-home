@@ -3,16 +3,16 @@
 //
 // 1. account    data/discover/account.json: watch history, subscriptions, home, Watch Later, sent by the extension
 //               from the signed-in YouTube page (account.ts). Nothing here needs a Google login.
-// 3. feedback   data/discover/events.jsonl (written by server.ts): dismissed videos/channels, clicks -> affinities
-// 4. profile    8-12 learned interests via haiku (cached 7 days) + 5 low-weight long-term seed interests
-// 5. candidates anonymous InnerTube: rotating searches per interest, topic searches from top channels' recent
+// 2. feedback   data/discover/events.jsonl (written by server.ts): dismissed videos/channels, clicks -> affinities
+// 3. profile    8-12 learned interests via haiku (cached 7 days) + the low-weight seeds from config.json
+// 4. candidates anonymous InnerTube: rotating searches per interest, topic searches from top channels' recent
 //               titles, related ("up next") of recent watches, Tournesol
-// 6. filter     watched / already in YT feeds / dismissed / blocked channels / Shorts / <8 min (unless clearly
+// 5. filter     watched / already in YT feeds / dismissed / blocked channels / Shorts / <8 min (unless clearly
 //               substantive) / benchmark & patch-test spam / shown too often
-// 7. score      hand-tuned score x feedback affinities -> near-duplicate collapse (Jaccard > 0.5)
-// 8. enrich     shortlist only: subscriber counts (cached 30 days), original titles via oEmbed
-// 9. rank       diversity (gaming <= 8 in shortlist) -> haiku rerank -> interleave, caps (gaming <= 4 of 40)
-// 10. output    data/discover/feed.json (+ candidates.json for tuning, state.json for memory)
+// 6. score      hand-tuned score x feedback affinities -> near-duplicate collapse (Jaccard > 0.5)
+// 7. enrich     shortlist only: subscriber counts (cached 30 days), original titles via oEmbed
+// 8. rank       diversity (gaming <= 8 in shortlist) -> haiku rerank -> interleave, caps (gaming <= 4 of 40)
+// 9. output     data/discover/feed.json (+ candidates.json for tuning, state.json for memory)
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { search, related, channelSubs, oembedTitle, SEARCH, stats as itStats, type Video } from "./innertube";
@@ -79,7 +79,7 @@ log(`account: history ${hist.length} [${histMode}], subscribed channels ${subs.l
 if (hist.length < 50) { log(`abort: history returned ${hist.length} items; keeping the previous feed`); process.exit(2); }
 phase("account");
 
-// ---------------- 3. feedback (events.jsonl from server.ts) ----------------
+// ---------------- 2. feedback (events.jsonl from server.ts) ----------------
 type Ev = { t: string; type: string; id?: string; channelId?: string; channel?: string; interest?: string };
 const events: Ev[] = [];
 const evFile = join(OUT, "events.jsonl");
@@ -110,7 +110,7 @@ const isBlocked = (c: { channelId: string; channel: string }) => blocked.some(b 
 log(`feedback: ${events.length} events (${fresh.length} new), ${dismissed.size} dismissed videos, ${blocked.length} blocked channels, ${clicked.size} clicks, ${impressed.size} impressed`);
 phase("feedback");
 
-// ---------------- 4. profile ----------------
+// ---------------- 3. profile ----------------
 const profileFile = join(OUT, "profile.json");
 let profile = readJson<Profile | null>(profileFile, null);
 if (!profile || profile.fallback || args.has("--reprofile") || (!QUICK && Date.now() - Date.parse(profile.builtAt) > 7 * DAY)) {
@@ -130,7 +130,7 @@ const isGaming = (name: string | undefined) => /gam(e|ing)|gta|esport|minecraft|
 log("interests:", interests.map(i => `${i.name} ${(i.weight * 100).toFixed(1)}%${aff.interest[i.name] ? ` x${aff.interest[i.name].toFixed(2)}` : ""}`).join(" · "));
 phase("profile");
 
-// ---------------- 5. candidates ----------------
+// ---------------- 4. candidates ----------------
 type Cand = Video & { sources: string[]; seedIds: Set<string>; queryInterests: Set<number>; seedTitle?: string; translatedTitle?: string };
 const cands = new Map<string, Cand>();
 function add(v: Video, source: string, opts: { interest?: number; seed?: Video } = {}) {
@@ -206,7 +206,7 @@ try {
 log(`tournesol: ${tnHits} hits`);
 phase("candidates");
 
-// ---------------- 6. filter ----------------
+// ---------------- 5. filter ----------------
 const watched = new Set(hist.map(v => v.id));
 const subIds = new Set(subs.map(c => c.id));
 const subNames = new Set(subs.map(c => c.name.toLowerCase()));
@@ -247,7 +247,7 @@ log(`filter: ${all.length} unique candidates → ${pool1.length} eligible`, drop
 if (all.length < 200) { log(`abort: only ${all.length} unique candidates (YouTube JSON change or rate limit?); keeping the previous feed`); process.exit(3); }
 phase("filter");
 
-// ---------------- 7. score ----------------
+// ---------------- 6. score ----------------
 const clamp = (x: number, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 type Scored = Cand & { interestIdx: number; parts: Record<string, number>; score: number; known: "subscribed" | "watched-channel" | "new"; subsN: number | null; neighbour: number; toks: Set<string> };
 const subsCache = new Map<string, number | null>(subs.map(c => [c.id, c.subs]));
@@ -268,7 +268,7 @@ function score(c: Cand): Scored {
     const qi = [...c.queryInterests].sort((a, b) => interests[b].weight - interests[a].weight)[0];
     if (lex.idx < 0 || lex.score < 0.5) interestIdx = qi;
     const it = interests[interestIdx];
-    const w = it.seed ? 0.55 : it.weight / maxW; // seeds are low-weight but not drowned
+    const w = it.seed ? 0.55 : it.weight / maxW; // keeps the low-weight seeds in play
     interest = (0.5 + 0.5 * w) * (0.6 + 0.4 * Math.max(lex.idx === interestIdx ? lex.score : 0, 0.25));
   } else if (lex.idx >= 0) {
     const it = interests[lex.idx];
@@ -290,7 +290,7 @@ function score(c: Cand): Scored {
   const novelty = known === "new" ? 1 : known === "watched-channel" ? 0.4 : 0;
   const subsN = subsCache.get(c.channelId) ?? null;
   const smallGood = subsN != null && subsN < 1e6 && views > 0 ? clamp(views / subsN) * (subsN < 1e5 ? 1 : 0.6) : 0;
-  const tinyChannel = subsN != null && subsN < 2000 ? 1 : 0; // 407-subscriber channels rarely make good discoveries
+  const tinyChannel = subsN != null && subsN < 2000 ? 1 : 0; // very small channels are rarely good picks
   const neighbour = chanSeeds.get(chanKey)?.size ?? 0;
   const multi = clamp((c.sources.length - 1) * 0.5 + (neighbour >= 2 ? 0.5 : 0));
   const d = c.durationS! / 60;
@@ -346,7 +346,7 @@ const rescore = () => collapse(pool1.map(score).sort((a, b) => b.score - a.score
 let { kept: scored, dropped: dupes } = rescore();
 phase("score");
 
-// ---------------- 8. enrich shortlist ----------------
+// ---------------- 7. enrich shortlist ----------------
 const needSubs = [...new Set(diverse(scored, 90, 2, 6, 10).map(c => c.channelId).filter(id => id && !subsCache.has(id)))].slice(0, 60);
 await pool(needSubs, 4, async id => { const n = await channelSubs(id); subsCache.set(id, n); state.cache.subs[id] = { n, at: Date.now() }; });
 for (const [id, e] of Object.entries(state.cache.subs)) if (Date.now() - e.at > 60 * DAY) delete state.cache.subs[id];
@@ -362,7 +362,7 @@ await pool(short, 8, async c => {
 log(`enrich: ${needSubs.length} channel lookups (${subsCache.size} cached), ${retitled}/${short.length} original titles restored, ${dupes} near-duplicates collapsed`);
 phase("enrich");
 
-// ---------------- 9. haiku rerank ----------------
+// ---------------- 8. haiku rerank ----------------
 const fmtAge = (d: number | null) => d == null ? "?" : d < 1 ? "today" : d < 14 ? `${Math.round(d)}d` : d < 60 ? `${Math.round(d / 7)}w` : d < 730 ? `${Math.round(d / 30)}mo` : `${Math.round(d / 365)}y`;
 const fmtN = (n: number | null) => n == null ? "?" : n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${Math.round(n / 1e3)}K` : String(n);
 const fmtDur = (s: number) => `${Math.floor(s / 3600) ? Math.floor(s / 3600) + ":" + String(Math.floor(s / 60) % 60).padStart(2, "0") : Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
@@ -392,7 +392,7 @@ Return JSON only: {"picks":[{"i":<number>,"interest":"<interest name>","why":"..
 }
 phase("rerank");
 
-// ---------------- 10. output ----------------
+// ---------------- 9. output ----------------
 const autoWhy = (c: Scored) => c.sources.includes("related") && c.seedTitle ? `Up next from “${c.seedTitle.slice(0, 50)}”, which you watched` : `${c.known === "new" ? "New channel" : "Channel you know"}${c.subsN ? ` (${fmtN(c.subsN)} subs)` : ""} on ${interests[c.interestIdx]?.name ?? "your interests"}`;
 type Chosen = { c: Scored; why: string; interest: string; llm: boolean };
 const chosen: Chosen[] = [];

@@ -63,7 +63,7 @@ ${lines}`;
   return withSeeds({ builtAt: new Date().toISOString(), historyN: hist.length, topChannels: top.slice(0, 60), interests, avoid: r.avoid ?? [] });
 }
 
-/** Long-term interests from config.json. Added at low weight so they never vanish when they're quiet in the recent history. */
+/** Long-term interests from config.json. Added at low weight so they stay in the mix when the recent history has none of them. */
 export const SEEDS: Interest[] = config.seeds.map(s => ({ exampleChannels: [], ...s, weight: 0, seed: true }));
 export const SEED_WEIGHT = 0.025;
 
@@ -78,7 +78,7 @@ export function withSeeds(p: Profile): Profile {
   return p;
 }
 
-/** No Claude available: one interest per most-watched channel, searched by the words of its recent titles. Cruder, but it works. */
+/** No Claude available: one interest per most-watched channel, searched by the words of its recent titles. */
 export function fallbackProfile(hist: Video[]): Profile {
   const top = channelCounts(hist);
   const interests: Interest[] = top.slice(0, 10).map(c => {

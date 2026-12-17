@@ -1,4 +1,4 @@
-// Toolbar popup: the newest picks, the discovery server's status, the switches and the look. All network goes through sw.js.
+// Toolbar popup: the newest picks, the discovery server's status, the switches and the theme. All network goes through sw.js.
 const $ = id => document.getElementById(id);
 const send = m => chrome.runtime.sendMessage(m).catch(() => null);
 const DEFAULTS = { enabled: true, news: true, discover: true };
@@ -7,7 +7,7 @@ const THEMES = ["tapes", "track", "album", "slides"];
 function setTheme(t) {
   if (!THEMES.includes(t)) t = "tapes";
   document.documentElement.dataset.theme = t;
-  for (const b of document.querySelectorAll("[role=radio]")) { const on = b.dataset.theme === t; b.setAttribute("aria-checked", String(on)); b.tabIndex = on ? 0 : -1; }
+  $("theme").value = t;
   return t;
 }
 setTheme(localStorage.theme); // localStorage, not chrome.storage: it must be applied before the first paint
@@ -100,15 +100,8 @@ for (const s of switches) s.addEventListener("click", async () => {
   await chrome.storage.local.set({ settings });
 });
 
-// ---------- look ----------
-const looks = [...document.querySelectorAll("[role=radio]")];
-for (const [i, b] of looks.entries()) {
-  b.addEventListener("click", () => { localStorage.theme = setTheme(b.dataset.theme); $("shelf").scrollTo(0, 0); });
-  b.addEventListener("keydown", e => {
-    const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
-    if (d) { e.preventDefault(); const n = looks[(i + d + looks.length) % looks.length]; n.click(); n.focus(); }
-  });
-}
+// ---------- theme ----------
+$("theme").addEventListener("change", e => { localStorage.theme = setTheme(e.target.value); $("shelf").scrollTo(0, 0); });
 // Slides runs sideways: let a normal mouse wheel move it, one slide per notch.
 let wheelAt = 0;
 $("shelf").addEventListener("wheel", e => {

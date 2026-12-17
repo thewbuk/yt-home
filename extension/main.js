@@ -53,7 +53,7 @@
     return r.json();
   }
   // Reads the signed-in lists the server needs to pick Discover videos. It runs here because this page is already
-  // signed in; only the video and channel cards are handed over, never cookies or headers.
+  // signed in. It passes on video and channel cards and leaves out cookies and headers.
   async function readAccount(full) {
     if (!window.ytcfg?.get?.("LOGGED_IN")) throw new Error("signed out of YouTube");
     const cards = (o, keys) => { const out = []; JSON.stringify(o, (k, v) => { if (v && keys.includes(k)) { out.push({ [k]: v }); return undefined; } return v; }); return out; };

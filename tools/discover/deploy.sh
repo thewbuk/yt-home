@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Deploys the discovery server to an always-on Linux box on your network, e.g. a Raspberry Pi (~/yt-home, systemd
-# user service yt-home.service; needs bun, and the claude CLI if you want AI ranking), and writes
+# user service yt-home.service; needs bun; the claude CLI is optional, for ranking), and writes
 # extension/server.local.js, the gitignored file that tells the extension where it is and which token to send.
 # Settings: tools/discover/deploy.env (copy deploy.env.example).  Windows: run it from Git Bash.
 #   bash tools/discover/deploy.sh [--with-data]     (--with-data: first move only, copies an existing feed + memory)

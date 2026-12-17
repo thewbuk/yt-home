@@ -1,5 +1,5 @@
-/* yt-home popup. The base look, Tapes: a stack of labelled video tapes. The server records while you're away; each pick is a tape on the
-   shelf, its label coloured by interest, its running time printed on the end. Hover pulls a tape out. */
+/* yt-home popup. Default theme, Tapes: each pick is a video tape on a shelf. The label colour is the interest and
+   the number on the end is the running time. Hovering pulls the tape out. Other themes are in themes.css. */
 @font-face { font-family: Gabarito; src: url(fonts/gabarito-ext.woff2) format("woff2"); font-weight: 400 900; unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1E00-1E9F, U+1EF2-1EFF, U+20A0-20AB, U+20AD-20C0; }
 @font-face { font-family: Gabarito; src: url(fonts/gabarito-lat.woff2) format("woff2"); font-weight: 400 900; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122; }
 :root {
@@ -60,9 +60,9 @@ footer { padding: 12px 16px 8px; }
 .switches [aria-checked="true"]:hover { box-shadow: inset 0 0 0 2px var(--ground); }
 .switches button:disabled { cursor: default; box-shadow: none; background: none; color: var(--ink); }
 .switches button:disabled b::after { content: "Off"; }
-/* look switcher: the other looks live in themes.css */
-.looks { display: grid; grid-template-columns: repeat(4, 1fr); margin-top: 8px; }
-.looks button { min-height: 36px; font-weight: 600; text-decoration: underline transparent 2px; text-underline-offset: 5px; }
-.looks button:hover { text-decoration-color: currentColor; }
-.looks [aria-checked="true"] { font-weight: 800; text-decoration-color: currentColor; }
+/* theme dropdown: the other themes live in themes.css */
+.look { display: flex; align-items: center; justify-content: space-between; margin-top: 8px; font-weight: 600; }
+.look select { appearance: none; min-height: 36px; min-width: 124px; padding: 0 32px 0 10px; border: 2px solid var(--ink); border-radius: 4px; background: linear-gradient(45deg, transparent 50%, var(--ink) 50%) right 16px center / 6px 6px no-repeat, linear-gradient(-45deg, transparent 50%, var(--ink) 50%) right 10px center / 6px 6px no-repeat, var(--ground); color: var(--ink); font: inherit; font-weight: 700; cursor: pointer; }
+.look select:hover { background-color: var(--ground-deep); }
+.look option { background: var(--ground); color: var(--ink); }
 @media (prefers-reduced-motion: reduce) { .tape { transition: none; } .running .reel { animation: none; } }
