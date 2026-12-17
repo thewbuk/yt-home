@@ -160,7 +160,7 @@ Rows.start(() => {
 const DEARROW_ID = "enamippconapkdmgfgjchkhakpfinmaj";
 const MANAGE = { permissions: ["management"] };
 async function dearrowExtension() {
-  if (!(await chrome.permissions.contains(MANAGE))) return { state: "ask" };
+  if (!(await chrome.permissions.contains(MANAGE))) return { state: (await chrome.storage.local.get("dearrowHere")).dearrowHere ? "ask" : "missing" };
   try { const i = await chrome.management.get(DEARROW_ID); return { state: i.enabled ? "on" : "off", options: i.optionsUrl }; } catch { return { state: "missing" }; }
 }
 function button(text, onclick) { const b = el("button", "file", text); b.type = "button"; b.onclick = onclick; return b; }
@@ -189,12 +189,10 @@ async function showDeArrow(note = daNote) {
   } else if (x.state === "ask") {
     rest.append(el("span", "name", "Other videos"), el("p", "", "The DeArrow extension covers the rest of YouTube. To switch it on and off here, the browser needs your permission for yt-home to manage extensions."),
       button("Allow", async () => { localStorage.reopen = "dearrow"; const ok = await chrome.permissions.request(MANAGE); forgetReopen(); if (ok) showDeArrow(); }));
-  } else {
-    rest.append(el("span", "name", "Other videos"), el("p", "", "The rest of YouTube needs the DeArrow extension, which isn't installed."), button("Get DeArrow", () => { chrome.tabs.create({ url: "https://dearrow.ajay.app" }); window.close(); }));
   }
   if (note) { const p = el("p", "", note); p.setAttribute("role", "status"); rest.append(p); }
   const lines = ["news", "discover"].map(n => { const g = el("div", "grp"); g.append(Rows.dearrowLine(n, Rows.NAMES[n])); return g; });
-  $("rowPanel").replaceChildren(el("p", "about", "DeArrow swaps clickbait titles and thumbnails for plainer ones from its community."), ...lines, rest);
+  $("rowPanel").replaceChildren(el("p", "about", "DeArrow swaps clickbait titles and thumbnails for plainer ones from its community."), ...lines, ...(x.state === "missing" ? [] : [rest])); // no DeArrow extension, nothing to switch
 }
 function forgetReopen() { delete localStorage.reopen; delete localStorage.reopenNote; }
 if (localStorage.reopen) { // the browser closed the popup halfway: carry on where it was

@@ -68,7 +68,7 @@ You can pick one of five styles, use your own colour or picture as the backgroun
 
 [DeArrow](https://dearrow.ajay.app) replaces clickbait titles and thumbnails with plainer ones from its community. yt-home uses it in both rows, and you can switch titles and thumbnails on or off for each row. To flip a single card, hover over it and click the dot next to the title.
 
-If you also have the DeArrow extension, the popup can turn it on and off for the rest of YouTube. The browser asks for permission the first time. DeArrow doesn't let other extensions change its own settings, so for those there's a button that opens its settings page.
+You don't need the DeArrow extension for that. If you do have it, the popup also shows a switch that turns it on and off for the rest of YouTube. The browser asks for permission the first time. DeArrow doesn't let other extensions change its own settings, so for those there's a button that opens its settings page.
 
 ## Popup themes
 

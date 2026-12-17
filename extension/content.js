@@ -30,6 +30,17 @@
     chrome.storage.local.get("settings").then(r => applySettings(r.settings));
     chrome.storage.onChanged.addListener((c, area) => { if (area === "local" && c.settings) applySettings(c.settings.newValue); });
   } catch {}
+  // ---------- is the DeArrow extension here? ----------
+  // Extensions can't list each other without a permission, but DeArrow marks the titles it replaces. The popup only
+  // offers its on/off switch when those marks are there.
+  let lookedForDeArrow = 0;
+  const lookForDeArrow = setInterval(() => {
+    if (document.visibilityState !== "visible" || !document.querySelector("ytd-app a[href^='/watch']")) return;
+    const here = !!document.querySelector(".cbCustomTitle, .cbShowOriginal");
+    if (!here && ++lookedForDeArrow < 6) return; // it may still be loading
+    clearInterval(lookForDeArrow);
+    try { chrome.storage.local.set({ dearrowHere: here }); } catch {}
+  }, 3000);
   if (LS.read("yth:off", false)) return;
 
   // ---------- impressions ----------
