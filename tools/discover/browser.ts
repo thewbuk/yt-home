@@ -1,0 +1,8 @@
+// The engine for the extension. tools/discover/build.ts turns this into extension/engine.js, a plain script for sw.js.
+import { discover, Abort } from "./engine";
+import { mergeAccount } from "./account";
+import { cleanEvents, visibleFeed } from "./events";
+import { askClaudeApi, checkKey } from "./ask";
+import { setConfig } from "./config";
+import { setTransport } from "./innertube";
+(globalThis as any).YTH_ENGINE = { discover, Abort, mergeAccount, cleanEvents, visibleFeed, askClaudeApi, checkKey, setConfig, setTransport };

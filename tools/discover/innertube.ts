@@ -4,24 +4,33 @@ import { config } from "./config";
 const CLIENT_VERSION = "2.20261201.00.00";
 export const stats = { anon: 0, errors: 0 };
 
-export async function call(endpoint: string, body: Record<string, unknown>, opts: { retries?: number; hl?: string } = {}): Promise<any> {
-  const headers: Record<string, string> = {
+/** Sends one InnerTube request and returns the JSON. The server posts it directly; the extension sends it through an open
+ *  YouTube tab, because YouTube refuses requests that come from an extension. */
+export type Transport = (endpoint: string, body: object, clientVersion: string) => Promise<any>;
+let send: Transport = async (endpoint, body, clientVersion) => {
+  const r = await fetch(`https://www.youtube.com/youtubei/v1/${endpoint}?prettyPrint=false`, { method: "POST", body: JSON.stringify(body), headers: {
     "content-type": "application/json",
     "x-youtube-client-name": "1",
-    "x-youtube-client-version": CLIENT_VERSION,
+    "x-youtube-client-version": clientVersion,
     "origin": "https://www.youtube.com",
     "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36",
-  };
-  const ctx = { client: { clientName: "WEB", clientVersion: CLIENT_VERSION, hl: opts.hl ?? "en", gl: config.region } };
+  } });
+  if (!r.ok) throw new Error(`${endpoint} HTTP ${r.status}`);
+  return r.json();
+};
+export const setTransport = (t: Transport) => { send = t; };
+export const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
+
+export async function call(endpoint: string, body: Record<string, unknown>, opts: { retries?: number; hl?: string } = {}): Promise<any> {
+  const client = { clientName: "WEB", clientVersion: CLIENT_VERSION, hl: opts.hl ?? "en", gl: config.region };
   for (let attempt = 0; ; attempt++) {
     try {
-      const r = await fetch(`https://www.youtube.com/youtubei/v1/${endpoint}?prettyPrint=false`, { method: "POST", headers, body: JSON.stringify({ context: ctx, ...body }) });
+      const j = await send(endpoint, { context: { client }, ...body }, CLIENT_VERSION);
       stats.anon++;
-      if (!r.ok) throw new Error(`${endpoint} HTTP ${r.status}`);
-      return await r.json();
+      return j;
     } catch (e) {
       if (attempt >= (opts.retries ?? 1)) { stats.errors++; throw e; }
-      await Bun.sleep(1500);
+      await sleep(1500);
     }
   }
 }

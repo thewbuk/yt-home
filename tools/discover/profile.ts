@@ -1,7 +1,7 @@
-// Interest profile from watch history + subscriptions, named by haiku. Cached for 7 days.
+// Interest profile from watch history + subscriptions, named by Claude. Cached for 7 days.
 import type { Video } from "./innertube";
 import type { Channel } from "./account";
-import { askJson } from "./llm";
+import type { Ask } from "./ask";
 import { config } from "./config";
 
 export type Interest = { name: string; weight: number; description: string; queries: string[]; keywords: string[]; exampleChannels: string[]; seed?: boolean };
@@ -19,7 +19,12 @@ export function channelCounts(hist: Video[]) {
   return [...m.values()].sort((a, b) => b.n - a.n);
 }
 
-export async function buildProfile(hist: Video[], subs: Channel[]): Promise<Profile> {
+const LIST = { type: "array", items: { type: "string" } };
+const PROFILE_SCHEMA = { type: "object", additionalProperties: false, required: ["interests", "avoid"], properties: { avoid: LIST, interests: { type: "array", items: {
+  type: "object", additionalProperties: false, required: ["name", "weight", "description", "queries", "keywords", "exampleChannels"],
+  properties: { name: { type: "string" }, weight: { type: "number" }, description: { type: "string" }, queries: LIST, keywords: LIST, exampleChannels: LIST } } } } };
+
+export async function buildProfile(hist: Video[], subs: Channel[], ask: Ask): Promise<Profile> {
   const top = channelCounts(hist);
   const longform = hist.filter(v => (v.durationS ?? 999) >= 90);
   const lines = longform.slice(0, 350).map(v => `- ${v.title} [${v.channel}]`).join("\n");
@@ -53,7 +58,7 @@ ${perChan}
 
 HISTORY:
 ${lines}`;
-  const r = await askJson<{ interests: Interest[]; avoid: string[] }>(system, prompt);
+  const r = await ask(system, prompt, PROFILE_SCHEMA) as { interests: Interest[]; avoid: string[] };
   const interests = (r.interests ?? []).filter(i => i?.name && i.queries?.length).slice(0, 12);
   const sum = interests.reduce((a, i) => a + (i.weight || 0), 0) || 1;
   for (const i of interests) {
@@ -63,14 +68,14 @@ ${lines}`;
   return withSeeds({ builtAt: new Date().toISOString(), historyN: hist.length, topChannels: top.slice(0, 60), interests, avoid: r.avoid ?? [] });
 }
 
-/** Long-term interests from config.json. Added at low weight so they stay in the mix when the recent history has none of them. */
-export const SEEDS: Interest[] = config.seeds.map(s => ({ exampleChannels: [], ...s, weight: 0, seed: true }));
+/** Long-term interests from the config. Added at low weight so they stay in the mix when the recent history has none of them. */
+const seedInterests = (): Interest[] => config.seeds.map(s => ({ exampleChannels: [], ...s, weight: 0, seed: true }));
 export const SEED_WEIGHT = 0.025;
 
 /** Adds the long-term seeds (if missing) and renormalises: learned interests share 1 - seeds. */
 export function withSeeds(p: Profile): Profile {
   const learned = p.interests.filter(i => !i.seed);
-  const seeds = SEEDS.filter(s => !learned.some(l => l.name.toLowerCase() === s.name.toLowerCase())).map(s => ({ ...s, weight: SEED_WEIGHT }));
+  const seeds = seedInterests().filter(s => !learned.some(l => l.name.toLowerCase() === s.name.toLowerCase())).map(s => ({ ...s, weight: SEED_WEIGHT }));
   const share = 1 - seeds.length * SEED_WEIGHT;
   const sum = learned.reduce((a, i) => a + i.weight, 0) || 1;
   for (const i of learned) i.weight = (i.weight / sum) * share;
@@ -78,7 +83,7 @@ export function withSeeds(p: Profile): Profile {
   return p;
 }
 
-/** No Claude available: one interest per most-watched channel, searched by the words of its recent titles. */
+/** No Claude: one interest per most-watched channel, searched by the words of its recent titles. */
 export function fallbackProfile(hist: Video[]): Profile {
   const top = channelCounts(hist);
   const interests: Interest[] = top.slice(0, 10).map(c => {

@@ -241,7 +241,7 @@
   }
   const Rows = globalThis.YTH_ROWS; // rows.js
   const minutes = d => { const p = String(d || "").split(":").map(Number); return p.length > 1 && p.every(Number.isFinite) ? Math.max(1, Math.round(p.reduce((a, x) => a * 60 + x, 0) / 60)) : 0; };
-  // ---------- Discover (discovery server, reached through the service worker) ----------
+  // ---------- Discover (the picks come from the service worker, see sw.js) ----------
   let discover = [];
   let discoverAt = 0, discoverLoaded = false, discoverTries = 0;
   const DISC_MAX = 16;
@@ -265,22 +265,22 @@
       }).catch(failed);
     } catch {}
   }
-  // Refresh button: asks the discovery server for a full run from scratch (new interest profile, full watch
+  // Refresh button: asks for a full run from scratch (new interest profile, full watch
   // history, new searches), then polls until the new feed is written and swaps it in. Dismissals are kept.
   let refreshing = false, refreshNote = "";
   const sendMsg = m => { try { return chrome.runtime.sendMessage(m).catch(() => null); } catch { return Promise.resolve(null); } };
   async function refreshDiscover() {
     if (refreshing) return;
     const before = await sendMsg({ type: "discover:health" });
-    if (!before || !before.ok) { refreshNote = before?.reason === "token" ? "the server refused the token: run tools/discover/deploy.sh" : `can't reach ${before?.name || "the server"}, showing the last picks`; render(); return; }
+    if (!before || !before.ok) { refreshNote = before?.reason === "token" ? "the server refused the token, see Customise > Setup in the toolbar popup" : `can't reach ${before?.name || "the server"}, showing the last picks`; render(); return; }
     refreshing = true; refreshNote = "reading your watch history…"; render();
     await syncAccount(true);
     refreshing = false;
     const r = await sendMsg({ type: "discover:run" });
-    if (!r || !r.ok) { refreshNote = "couldn't start a run"; render(); return; }
-    waitForRun(before.feedAt, r.started ? "finding new videos… (about 2 min)" : "a run is already going, waiting for it…");
+    if (!r || !r.ok) { refreshNote = "couldn't start a search"; render(); return; }
+    waitForRun(before.feedAt, r.started ? "finding new videos… (about 2 min)" : "already looking, waiting for it…");
   }
-  // Sends the signed-in lists (history, subscriptions, Watch Later) to the server. main.js reads them in the page.
+  // Sends the signed-in lists (history, subscriptions, Watch Later) to wherever Discover runs. main.js reads them in the page.
   async function syncAccount(force) {
     const due = await sendMsg({ type: "account:due", force });
     if (!due) return null;
@@ -296,7 +296,15 @@
   }
   setTimeout(() => { if (document.visibilityState === "visible") syncAccount(false); }, 6000);
   try {
-    chrome.runtime.onMessage.addListener((m, _s, reply) => { if (m?.type === "popup:sync") { syncAccount(true).then(reply); return true; } });
+    chrome.runtime.onMessage.addListener((m, _s, reply) => {
+      if (m?.type === "popup:sync") { syncAccount(true).then(reply); return true; }
+      // Discover in the browser: this tab sends the worker's searches. No cookies, so they don't touch your account.
+      if (m?.type === "yt:call" && /^(search|next|browse)$/.test(m.endpoint)) {
+        fetch(`/youtubei/v1/${m.endpoint}?prettyPrint=false`, { method: "POST", credentials: "omit", body: JSON.stringify(m.body), headers: { "content-type": "application/json", "x-youtube-client-name": "1", "x-youtube-client-version": m.version } })
+          .then(async r => ({ status: r.status, text: r.ok ? await r.text() : "" })).then(reply, () => reply({ status: 0 }));
+        return true;
+      }
+    });
   } catch {}
   async function waitForRun(feedAt, note) {
     refreshing = true; refreshNote = note; render();
@@ -306,7 +314,7 @@
       const h = await sendMsg({ type: "discover:health" });
       if (h && h.ok && !h.running) {
         refreshing = false;
-        refreshNote = h.lastRun && h.lastRun.code !== 0 ? "run failed, showing the previous picks" : h.feedAt !== feedAt ? "" : "no new picks this time";
+        refreshNote = h.lastRun && h.lastRun.code !== 0 ? "that search failed, showing the previous picks" : h.feedAt !== feedAt ? "" : "no new picks this time";
         loadDiscover(true);
         render();
         if (refreshNote) setTimeout(() => { refreshNote = ""; render(); }, 6000);
@@ -550,7 +558,7 @@
     root.replaceChildren(
       el("style", { text: CSS + Rows.css }),
       settings.news ? section("news", "News", "yth:newsCollapsed", news.slice(0, NEWS_MAX), newsCard, "No unseen news right now.", statsInfo()) : "",
-      settings.discover ? section("discover", "Discover", "yth:discCollapsed", discover.slice(0, DISC_MAX), discoverCard, discoverLoaded ? "Nothing new yet. The discovery server looks for new videos every 4 hours." : "Loading…", refreshBtn()) : "");
+      settings.discover ? section("discover", "Discover", "yth:discCollapsed", discover.slice(0, DISC_MAX), discoverCard, discoverLoaded ? "Nothing here yet. New videos are looked for every 4 hours, or when you press ↻." : "Loading…", refreshBtn()) : "");
     root.querySelectorAll(".dcard a.yth-card").forEach(c => dio.observe(c));
     root.querySelectorAll(".row").forEach((r, i) => { if (keep[i]) r.scrollLeft = keep[i]; });
     if (openPanel) root.querySelector(`section[data-row="${openPanel}"] [aria-haspopup="dialog"]`)?.click(); // the rebuild removed it

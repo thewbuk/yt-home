@@ -24,3 +24,6 @@ tools/profile.ts
 tools/reload-ext.ts
 tools/sample-home.ts
 tools/scrape-home.js
+
+# ANTHROPIC_API_KEY, if you use one
+.env

@@ -1,4 +1,4 @@
-// Toolbar popup: the newest picks, the discovery server's status, the switches and the theme. All network goes through sw.js.
+// Toolbar popup: the newest picks, what Discover is doing, the switches and the theme. All network goes through sw.js.
 const Rows = globalThis.YTH_ROWS, DA = globalThis.YTH_DEARROW; // rows.js and dearrow.js, shared with the YouTube page
 const $ = id => document.getElementById(id);
 const send = m => chrome.runtime.sendMessage(m).catch(() => null);
@@ -47,7 +47,17 @@ function tape(it) {
   });
   return a;
 }
-function message(title, body) { const m = el("div", "msg"); m.append(el("b", "", title), document.createTextNode(body)); return m; }
+function message(title, body, setup) {
+  const m = el("div", "msg"); m.append(el("b", "", title), document.createTextNode(body));
+  if (setup) { const b = el("button", "", "Open Setup"); b.type = "button"; b.onclick = openSetup; m.append(b); }
+  return m;
+}
+function openSetup() { row = "setup"; showView(true); }
+function empty(offline) {
+  if (offline) return message(`${cap(server)} isn't answering`, "The home page filter works without it. To get picks, start the server or run Discover in this browser.", true);
+  if (last?.historyProblem) return message("Not enough to go on yet", "Discover needs at least 50 videos in your YouTube watch history. Check that you're signed in and that history isn't paused.");
+  return message("Nothing here yet", last?.mode === "browser" ? "Open YouTube and press Find more. The first search takes about two minutes." : `Press Find more and ${server} will look for new videos. It takes about two minutes.`, true);
+}
 let shown = [];
 function updateTapes() {
   for (const a of document.querySelectorAll("a.tape")) a.update();
@@ -59,32 +69,37 @@ async function loadPicks() {
   const items = feed?.items || [];
   shown = items.map(i => i.id);
   $("shelf").setAttribute("aria-busy", "false");
-  $("title").textContent = items.length ? `${items.length} new ${items.length === 1 ? "video" : "videos"}` : "No new videos";
-  $("shelf").replaceChildren(...(items.length ? items.map(tape) : [feed?.offline ? message("No discovery server yet", "The home page filter works without one. To get picks here, start the server: see the README.") : message("Nothing here yet", `Press Find more and ${server} will look for new videos. It takes about two minutes.`)]));
+  $("title").textContent = items.length ? `${items.length} new ${items.length === 1 ? "video" : "videos"}` : last?.feedAt ? "No new videos" : "Discover";
+  $("shelf").replaceChildren(...(items.length ? items.map(tape) : [empty(feed?.offline)]));
   updateTapes();
 }
 
 // ---------- status ----------
-let server = "the server"; // its name from server.local.js, e.g. "the Pi"
+let server = "the server", last = null; // what runs Discover, e.g. "this browser" or "the Pi", and its last health answer
 const cap = s => s[0].toUpperCase() + s.slice(1);
-const offline = h => h?.reason === "token" ? `${cap(server)} refused the token. Run tools/discover/deploy.sh.` : `Can't reach ${server}. These are the last picks it sent.`;
-let state = "idle", note = "", poll = null, seenFeed = null;
+const offline = h => h?.reason === "token" ? `${cap(server)} refused the token. Check it under Customise, Setup.` : `Can't reach ${server}. These are the last picks it sent.`;
+const FAILED = { tab: "Open YouTube first. The search runs through that tab.", history: "Discover needs your watch history, at least 50 videos. Are you signed in to YouTube?", youtube: "YouTube gave almost no results. Try again later." };
+const doing = h => h?.mode === "browser" ? (state === "reading" ? "Reading your watch history…" : "Looking for new videos. Keep YouTube open.") : state === "reading" ? `Sending your watch history to ${server}…` : `${cap(server)} is looking for new videos…`;
+const by = h => h.mode === "browser" ? "Found" : `Found by ${server}`;
+const next = h => h.rankError ? ` ${YTH_SETUP.WHY[h.rankError] || YTH_SETUP.WHY.other}` : !h.nextRunAt ? "" : h.mode === "browser" && Date.parse(h.nextRunAt) <= Date.now() + 60e3 ? " Looks again when you open YouTube." : ` Next look at ${time(h.nextRunAt)}.`;
+let state = "idle", note = "", poll = null, seenFeed; // undefined until the first answer, null = no picks yet
 function paint(h) {
   const b = $("run");
   const busy = state === "reading" || state === "running";
   document.body.classList.toggle("running", busy);
   b.disabled = busy;
-  if (busy) { $("runLabel").textContent = "Looking"; $("status").textContent = state === "reading" ? `Sending your watch history to ${server}…` : `${cap(server)} is looking for new videos…`; return; }
+  if (busy) { $("runLabel").textContent = "Looking"; $("status").textContent = doing(h); return; }
   if (!h?.ok) { $("runLabel").textContent = "Try again"; $("status").textContent = offline(h); return; }
   $("runLabel").textContent = "Find more";
-  $("status").textContent = note || (h.feedAt ? `Found by ${server} ${when(h.feedAt)}.${h.nextRunAt ? ` Next look at ${time(h.nextRunAt)}.` : ""}` : `${cap(server)} hasn't looked yet.`);
+  $("status").textContent = note || (h.feedAt ? `${by(h)} ${when(h.feedAt)}.${next(h)}` : "No search has run yet.");
 }
 async function refresh() {
   const h = await send({ type: "discover:health" });
+  last = h;
   if (h?.name) server = h.name;
   const was = state;
   state = h?.ok && h.reading ? "reading" : h?.ok && h.running ? "running" : "idle";
-  if (was === "running" && state === "idle" && h?.ok && h.lastRun?.code) note = "The last search failed. These are the previous picks.";
+  if (was === "running" && state === "idle" && h?.ok && h.lastRun?.code) note = FAILED[h.lastRun.reason || { 2: "history", 3: "youtube", 4: "history" }[h.lastRun.code]] || (h.feedAt ? "The last search failed. These are the previous picks." : "The search failed. Try again in a few minutes.");
   if (h?.ok && h.feedAt !== seenFeed) { seenFeed = h.feedAt; await loadPicks(); }
   paint(h);
   clearTimeout(poll);
@@ -98,7 +113,7 @@ $("run").addEventListener("click", async () => {
   state = "reading"; paint(h);
   poll = setTimeout(refresh, 2000);
   const r = await send({ type: "discover:refresh" });
-  if (!r?.ok) note = "The search didn't start. Try again.";
+  if (!r?.ok) note = FAILED[r?.reason] || "The search didn't start. Try again.";
   refresh();
 });
 
@@ -135,7 +150,7 @@ function showRow(r) {
   row = r;
   for (const b of tabs) { const on = b.dataset.row === r; b.setAttribute("aria-checked", String(on)); b.tabIndex = on ? 0 : -1; }
   $("rowPanel").onclick = null;
-  if (r === "dearrow") showDeArrow(); else Rows.fill($("rowPanel"), r, true);
+  if (r === "dearrow") showDeArrow(); else if (r === "setup") YTH_SETUP.show($("rowPanel"), () => { seenFeed = undefined; refresh(); }); else Rows.fill($("rowPanel"), r, true);
 }
 function showView(rows, focus = true) {
   for (const e of document.querySelectorAll(".v-main")) e.hidden = rows;
@@ -201,10 +216,10 @@ if (localStorage.reopen) { // the browser closed the popup halfway: carry on whe
 }
 
 // ---------- what the last home load hid ----------
-const REASON = { "Watched": "watched", "Seen 3× already": "seen before", "Duplicates": "duplicates", "Over channel cap": "over the channel limit", "Shorts": "Shorts", "Promo shelves": "promo shelves" };
+const REASON = { "Watched": "watched", "Seen 3× already": "seen before", "Duplicates": ["duplicate", "duplicates"], "Over channel cap": "over the channel limit", "Shorts": ["Short", "Shorts"], "Promo shelves": ["promo shelf", "promo shelves"] };
 function paintHidden(l) {
   if (!l?.total) return;
-  const top = [...l.rows].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, n]) => `${n} ${REASON[k] || k}`.replaceAll(" ", "\u00a0"));
+  const top = [...l.rows].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, n]) => `${n} ${[REASON[k] ?? k].flat().at(n === 1 ? 0 : -1)}`.replaceAll(" ", "\u00a0"));
   $("hidden").textContent = `Kept off your home page: ${top.join(", ")}.`;
   $("hidden").hidden = false;
 }

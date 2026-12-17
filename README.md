@@ -14,7 +14,7 @@ I loaded my YouTube home page nine times in two minutes. Out of 1,466 video slot
 
 The extension hides videos you've watched, along with Shorts, promo shelves and duplicates. If you've seen a video on three loads and never clicked it, it goes away for 14 days. No channel gets more than two cards, and the gaps are filled from your subscriptions. News channels get their own row.
 
-There's also an optional part called Discover. A small server searches YouTube every four hours, based on what you watch, and picks 40 videos you haven't seen. They show up in a row on the home page and in the toolbar popup. If you dismiss a video or a channel, it won't suggest it again. Clicking one tells it to find more like that.
+There's also a part called Discover. Every four hours it searches YouTube based on what you watch and picks 40 videos you haven't seen. They show up in a row on the home page and in the toolbar popup. If you dismiss a video or a channel, it won't suggest it again. Clicking one tells it to find more like that.
 
 ## Install
 
@@ -25,36 +25,56 @@ You need Chrome, Edge, Brave or another Chromium browser.
 3. Click Load unpacked and choose the `extension` folder.
 4. Open YouTube.
 
-The home page part works now. Discover needs the server below.
+Everything works from here. Discover reads your watch history and makes its first picks within a few minutes, as long as you're signed in, YouTube stays open and your history has at least 50 videos.
 
 ## Set up Discover
 
-Install [Bun](https://bun.sh) first. If you have the [Claude Code](https://claude.com/claude-code) CLI signed in, Claude works out your interests and ranks the picks. If you don't, Discover goes by your most-watched channels and a simple score.
+Click the yt-home button in the toolbar, then Customise, then Setup. You choose two things there: where Discover runs and what picks the videos.
 
-You need at least 50 videos in your watch history.
+![The Setup page with Discover in the browser, on this computer and on another machine](docs/setup.png)
 
-### On your own computer
+| Where it runs | Good for | What you need |
+|---|---|---|
+| In this browser (default) | Trying it out, or using one browser | Nothing. It searches while YouTube is open. |
+| On this computer | Fresh picks waiting when you open YouTube, or using Claude Code | [Bun](https://bun.sh) |
+| On another machine | A Raspberry Pi or a server that's always on | Bun and SSH on that machine |
+
+| What picks the videos | Cost | Works in |
+|---|---|---|
+| A score. It compares each video with the channels you watch most. | Free | All three |
+| Claude Code. Claude works out your interests and ranks the videos, using the [Claude Code](https://claude.com/claude-code) login on that machine. | Part of your Claude plan | This computer, another machine |
+| Claude API. The same, with your own [API key](https://platform.claude.com/settings/keys). | About one US cent per search | All three |
+
+If Claude can't answer, the score takes over and the popup says why.
+
+### On this computer
+
+Run this in the yt-home folder, then choose "On this computer" in Setup.
 
 ```sh
-bun tools/discover/server.ts
+bun tools/discover/autostart.ts
 ```
 
-Reload YouTube and the extension will find the server at `127.0.0.1:7777`. The first picks take a minute or two.
+It starts the server now and at every login, and restarts it if it crashes. To undo that, add `off` to the end. I've tested it on Windows and Linux. It has macOS support too, but nobody has tried it yet.
 
-### On a Raspberry Pi or other Linux machine
+To use an API key, put `ANTHROPIC_API_KEY=your-key` in a file called `.env` in the yt-home folder and run the command again.
 
-This way it keeps running when your computer is off.
+### On another machine
+
+You need a Linux machine you can reach over SSH, with Bun installed on it. Run this on your own computer. On Windows, use Git Bash.
 
 ```sh
 cp tools/discover/deploy.env.example tools/discover/deploy.env   # fill in your server
 bash tools/discover/deploy.sh
 ```
 
-The script copies the server over SSH, runs it as a systemd user service and sets up a token for the extension to use. Reload the extension in `chrome://extensions` afterwards. To have it start at boot without you logging in, run `loginctl enable-linger` on the server once.
+The script copies the server over, runs it as a systemd user service and makes a token for it. Reload the extension in `chrome://extensions` and it connects by itself. To have the server start at boot without you logging in, run `loginctl enable-linger` on it once.
 
-### Settings
+To connect a second browser, type the address and token into Setup. The token is in `~/.config/yt-home.env` on the server, and an API key goes in the same file.
 
-Copy `tools/discover/config.example.json` to `data/discover/config.json` to set your region and languages. You can also list interests there that you always want included.
+### Server settings
+
+On a server, copy `tools/discover/config.example.json` to `data/discover/config.json` to set your region and languages. You can also list interests there that you always want included. In the browser, Discover uses your browser's region and languages.
 
 ## Change how the rows look
 
@@ -87,12 +107,15 @@ To add your own, write a `[data-theme="yours"]` block in `extension/themes.css`.
 
 I don't run a server and there are no analytics, so nothing comes to me. This is where your data does go:
 
-- Your Discover server, if you run one, gets your watch history, subscriptions, Watch Later and home feed as lists of videos and channels. Your cookies and login stay in the browser.
-- YouTube gets signed-out searches from that server, based on what you watch.
-- Anthropic gets titles and channel names from your history if you use Claude.
+- Discover keeps your watch history, subscriptions, Watch Later and home feed as lists of videos and channels. They stay in the extension if it runs in this browser, and go to your server if you run one. Your cookies and login never leave the browser.
+- YouTube gets signed-out searches based on what you watch, from your YouTube tab or your server.
+- [Tournesol](https://tournesol.app) is asked for its current recommendations. It isn't told anything about you.
+- Anthropic gets titles and channel names from your history if you use Claude. With "A score" it gets nothing.
 - [DeArrow](https://dearrow.ajay.app) gets the ids of videos in the News and Discover rows and the popup. If you turn DeArrow off for a row, it gets nothing from that row.
 
-The extension talks to your server over plain HTTP with a token. Run it on a network you trust, and don't open the port to the internet.
+Your API key is stored in the extension, where the scripts on YouTube's page can't read it. It isn't encrypted, so anyone who can open your browser profile could find it.
+
+The extension talks to a server over plain HTTP with a token. Run it on a network you trust, and don't open the port to the internet.
 
 ## How it works
 
@@ -103,12 +126,15 @@ extension/
   dearrow.js   DeArrow titles and thumbnails for our own cards
   rows.js      styles, backgrounds and the customise panel for the two rows
   content.js   counts what you've seen, draws the News and Discover rows
-  sw.js        the only part that talks to the server
-  popup.*      the toolbar popup; themes.css holds the themes
+  sw.js        gets the picks from wherever Discover runs
+  local.js     Discover in the browser
+  engine.js    the search itself, built from tools/discover
+  popup.*      the toolbar popup; setup.js is the Setup page, themes.css the themes
 tools/discover/
-  server.ts    HTTP server, starts a search every 4 hours
-  run.ts       one search: candidates, filter, score, rank, feed.json
-  account.ts   stores the lists the extension sends
+  engine.ts    one search: candidates, filter, score, rank
+  ask.ts       Claude API; llm.ts does the same with Claude Code
+  server.ts    HTTP server, runs a search every 4 hours
+  build.ts     turns engine.ts into extension/engine.js
 ```
 
 YouTube has no public API for the home page, so yt-home reads the same internal data the site does. It will break when YouTube changes that data.
@@ -119,9 +145,9 @@ Issues and pull requests are welcome.
 
 If something broke, say what you see and paste any `[yt-home]` lines from the browser console. Check them for personal data first.
 
-The news channel list in `filter.js` is mostly British, so channels from other countries would help. If you'd like a ranker other than Claude, `tools/discover/llm.ts` is the place to add it. New popup themes and row styles are welcome too, as long as they have their own layout and don't copy a real brand.
+The news channel list in `filter.js` is mostly British, so channels from other countries would help. If you'd like something other than Claude to pick the videos, start in `tools/discover/ask.ts`. New popup themes and row styles are welcome too, as long as they have their own layout and don't copy a real brand.
 
-There's no build step. Edit a file, reload the extension, then reload YouTube.
+Most of it has no build step. Edit a file, reload the extension, then reload YouTube. The exception is the search: after changing a file in `tools/discover`, run `bun tools/discover/build.ts` to update `extension/engine.js`.
 
 To test the filter offline, run `copy(JSON.stringify(ytInitialData))` in the console on the YouTube home page and save the result as `data/cache/initial.json`. Then run `bun tools/test-filter.ts`. That file holds your own feed, and git ignores it.
 
