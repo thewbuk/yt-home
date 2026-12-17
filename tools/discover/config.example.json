@@ -1,0 +1,14 @@
+{
+  "region": "US",
+  "languages": ["English"],
+  "gamingCap": 4,
+  "seeds": [
+    {
+      "name": "Maths & science explainers",
+      "description": "Visual maths and physics explainers.",
+      "queries": ["visual math explanation intuition", "physics paradox explained"],
+      "keywords": ["math", "physics", "theorem", "equation", "paradox", "geometry"],
+      "exampleChannels": ["3Blue1Brown"]
+    }
+  ]
+}

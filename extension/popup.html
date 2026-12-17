@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>yt-home</title>
+<link rel="stylesheet" href="popup.css">
+<link rel="stylesheet" href="themes.css">
+</head>
+<body>
+<header>
+  <div>
+    <h1 id="title">Discover</h1>
+    <p id="status" role="status">Checking for new videos…</p>
+  </div>
+  <button id="run" type="button" disabled>
+    <svg viewBox="0 0 40 20" width="40" height="20" aria-hidden="true"><rect x="1" y="1" width="38" height="18" rx="3"/><circle class="reel" cx="12" cy="10" r="4.5" stroke-dasharray="3.2 1.512"/><circle class="reel" cx="28" cy="10" r="4.5" stroke-dasharray="3.2 1.512"/><path d="M18.5 10h3"/></svg>
+    <span id="runLabel">Find more</span>
+  </button>
+</header>
+<main id="shelf" aria-label="New videos" aria-busy="true"></main>
+<footer>
+  <p id="hidden" hidden></p>
+  <div class="switches">
+    <button type="button" role="switch" data-k="enabled" aria-checked="true"><span>yt-home</span><b></b></button>
+    <button type="button" role="switch" data-k="news" aria-checked="true"><span>News row</span><b></b></button>
+    <button type="button" role="switch" data-k="discover" aria-checked="true"><span>Discover row</span><b></b></button>
+  </div>
+  <div class="looks" role="radiogroup" aria-label="Look">
+    <button type="button" role="radio" data-theme="tapes">Tapes</button>
+    <button type="button" role="radio" data-theme="track">Track</button>
+    <button type="button" role="radio" data-theme="album">Album</button>
+    <button type="button" role="radio" data-theme="slides">Slides</button>
+  </div>
+</footer>
+<script src="popup.js"></script>
+</body>
+</html>

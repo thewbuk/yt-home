@@ -1,0 +1,26 @@
+node_modules/
+*.log
+
+# personal data: watch history, feeds, cookies, keys
+data/
+
+# written by tools/discover/deploy.sh: your server's address and token
+extension/server.local.js
+tools/discover/deploy.env
+
+# local notes and mockups
+design/
+research/
+.impeccable/
+
+# local dev scripts tied to one machine's browser setup
+tools/analyse.ts
+tools/cdp-*.ts
+tools/export-cookies.ts
+tools/mouse.ts
+tools/perf.ts
+tools/probe-*.js
+tools/profile.ts
+tools/reload-ext.ts
+tools/sample-home.ts
+tools/scrape-home.js

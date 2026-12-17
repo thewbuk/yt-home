@@ -1,0 +1,15 @@
+[Unit]
+Description=yt-home discovery server (YouTube Discover row for the browser extension)
+StartLimitIntervalSec=0
+
+[Service]
+WorkingDirectory=%h/yt-home
+EnvironmentFile=%h/.config/yt-home.env
+Environment=PATH=%h/.bun/bin:%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=%h/.bun/bin/bun tools/discover/server.ts
+Restart=always
+RestartSec=10
+Nice=10
+
+[Install]
+WantedBy=default.target

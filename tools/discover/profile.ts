@@ -1,0 +1,122 @@
+// Interest profile from watch history + subscriptions, named by haiku. Cached for 7 days.
+import type { Video } from "./innertube";
+import type { Channel } from "./account";
+import { askJson } from "./llm";
+import { config } from "./config";
+
+export type Interest = { name: string; weight: number; description: string; queries: string[]; keywords: string[]; exampleChannels: string[]; seed?: boolean };
+export type Profile = { builtAt: string; historyN: number; topChannels: { name: string; id: string; n: number }[]; interests: Interest[]; avoid: string[]; fallback?: boolean };
+
+export function channelCounts(hist: Video[]) {
+  const m = new Map<string, { name: string; id: string; n: number }>();
+  for (const v of hist) {
+    if (!v.channelId && !v.channel) continue;
+    const k = v.channelId || v.channel;
+    const e = m.get(k) ?? { name: v.channel, id: v.channelId, n: 0 };
+    e.n++;
+    m.set(k, e);
+  }
+  return [...m.values()].sort((a, b) => b.n - a.n);
+}
+
+export async function buildProfile(hist: Video[], subs: Channel[]): Promise<Profile> {
+  const top = channelCounts(hist);
+  const longform = hist.filter(v => (v.durationS ?? 999) >= 90);
+  const lines = longform.slice(0, 350).map(v => `- ${v.title} [${v.channel}]`).join("\n");
+  const chans = top.slice(0, 50).map(c => `${c.name} (${c.n})`).join(", ");
+  const subNames = subs.slice(0, 200).map(c => c.name).join(", ");
+  // recent titles per top channel: queries should come from the specific topics the user actually clicks
+  const perChan = top.slice(0, 15).map(c => `${c.name}: ${hist.filter(v => (v.channelId || v.channel) === (c.id || c.name)).slice(0, 5).map(v => `"${v.title}"`).join("; ")}`).join("\n");
+  const system = "You analyse a person's YouTube watch history and return compact JSON only. No prose, no markdown fences.";
+  const prompt = `Below is one person's recent YouTube watch history (newest first, Shorts removed), the channels they watched most (with counts), and channels they subscribe to.
+
+Derive 8-12 distinct INTERESTS that explain what they actually watch (weight by how much of the history each covers). Prefer specific interests ("commercial aviation incidents & pilot explainers") over vague ones ("education"). Ignore one-off videos.
+
+For each interest give:
+- name: short label (2-5 words)
+- weight: 0..1 share of attention (all weights roughly sum to 1)
+- description: one sentence of what kind of video fits
+- queries: 6 YouTube search queries that would surface NEW, high-quality long-form videos on it from channels they may not know. Base them on the SPECIFIC topics in the titles they actually watched (see RECENT TITLES BY TOP CHANNEL), phrased the way an explainer/documentary title would be. Never use a channel name, never generic ("news explained", "why the currency is falling"), never hardware benchmark queries (fps, rtx, settings).
+- keywords: 8-15 lowercase words/short phrases typical of titles in this interest
+- exampleChannels: up to 4 channels from the history that fit
+
+Also give "avoid": up to 8 short phrases for content types this person clearly does NOT watch (inferred, e.g. "reaction videos", "kids content").
+
+Return: {"interests":[...],"avoid":[...]}
+
+MOST-WATCHED CHANNELS: ${chans}
+
+SUBSCRIPTIONS (sample): ${subNames}
+
+RECENT TITLES BY TOP CHANNEL:
+${perChan}
+
+HISTORY:
+${lines}`;
+  const r = await askJson<{ interests: Interest[]; avoid: string[] }>(system, prompt);
+  const interests = (r.interests ?? []).filter(i => i?.name && i.queries?.length).slice(0, 12);
+  const sum = interests.reduce((a, i) => a + (i.weight || 0), 0) || 1;
+  for (const i of interests) {
+    i.weight = (i.weight || 1 / interests.length) / sum;
+    i.keywords = (i.keywords ?? []).map(k => k.toLowerCase());
+  }
+  return withSeeds({ builtAt: new Date().toISOString(), historyN: hist.length, topChannels: top.slice(0, 60), interests, avoid: r.avoid ?? [] });
+}
+
+/** Long-term interests from config.json. Added at low weight so they never vanish when they're quiet in the recent history. */
+export const SEEDS: Interest[] = config.seeds.map(s => ({ exampleChannels: [], ...s, weight: 0, seed: true }));
+export const SEED_WEIGHT = 0.025;
+
+/** Adds the long-term seeds (if missing) and renormalises: learned interests share 1 - seeds. */
+export function withSeeds(p: Profile): Profile {
+  const learned = p.interests.filter(i => !i.seed);
+  const seeds = SEEDS.filter(s => !learned.some(l => l.name.toLowerCase() === s.name.toLowerCase())).map(s => ({ ...s, weight: SEED_WEIGHT }));
+  const share = 1 - seeds.length * SEED_WEIGHT;
+  const sum = learned.reduce((a, i) => a + i.weight, 0) || 1;
+  for (const i of learned) i.weight = (i.weight / sum) * share;
+  p.interests = [...learned, ...seeds];
+  return p;
+}
+
+/** No Claude available: one interest per most-watched channel, searched by the words of its recent titles. Cruder, but it works. */
+export function fallbackProfile(hist: Video[]): Profile {
+  const top = channelCounts(hist);
+  const interests: Interest[] = top.slice(0, 10).map(c => {
+    const titles = hist.filter(v => (v.channelId || v.channel) === (c.id || c.name) && (v.durationS ?? 999) >= 240).map(v => v.title);
+    const own = new Set(tokens(c.name)), freq = new Map<string, number>();
+    for (const t of titles) for (const w of new Set(tokens(t))) if (!own.has(w) && !/^\d+$/.test(w)) freq.set(w, (freq.get(w) ?? 0) + 1);
+    const queries = titles.slice(0, 6).map(t => tokens(t).filter(w => !own.has(w) && !/^\d+$/.test(w)).slice(0, 5).join(" ")).filter(q => q.includes(" "));
+    return { name: c.name, weight: c.n, description: `Videos like those on ${c.name}.`, queries, keywords: [...freq].sort((a, b) => b[1] - a[1]).slice(0, 12).map(([w]) => w), exampleChannels: [c.name] };
+  }).filter(i => i.queries.length);
+  return withSeeds({ builtAt: new Date().toISOString(), historyN: hist.length, topChannels: top.slice(0, 60), interests, avoid: [], fallback: true });
+}
+
+/** Jaccard similarity of title token sets. */
+export function jaccard(a: Set<string>, b: Set<string>): number {
+  if (!a.size || !b.size) return 0;
+  let inter = 0;
+  for (const t of a) if (b.has(t)) inter++;
+  return inter / (a.size + b.size - inter);
+}
+
+const STOP = new Set("the a an and or of to in on for with is are was how why what i my your you this that it its at by from vs new video full episode part".split(" "));
+export function tokens(s: string): string[] {
+  return s.toLowerCase().normalize("NFKD").replace(/[^\p{L}\p{N}\s]/gu, " ").split(/\s+/).filter(t => t.length > 2 && !STOP.has(t));
+}
+
+/** Lexical match of a title against each interest; returns best interest index and score 0..1. */
+export function matchInterest(title: string, interests: Interest[]): { idx: number; score: number } {
+  const t = " " + title.toLowerCase() + " ";
+  const toks = new Set(tokens(title));
+  let best = { idx: -1, score: 0 };
+  interests.forEach((it, idx) => {
+    let hits = 0;
+    for (const k of it.keywords) {
+      if (k.includes(" ") ? t.includes(k) : toks.has(k) || toks.has(k.replace(/s$/, ""))) hits++;
+    }
+    for (const w of tokens(it.name)) if (toks.has(w)) hits += 0.5;
+    const score = Math.min(1, hits / 2);
+    if (score > best.score) best = { idx, score };
+  });
+  return best;
+}

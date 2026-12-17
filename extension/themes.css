@@ -1,0 +1,86 @@
+/* The other looks. Each changes the layout as well as the colours, because each suits a different way of choosing:
+   Track   dense list, no pictures, a line per video whose length is its running time
+   Album   two columns of stickers, pictures first
+   Slides  one big picture at a time
+   To add one: a [data-theme="name"] block here and a button in popup.html. */
+@font-face { font-family: "Saira Semi Condensed"; src: url(fonts/saira-ext.woff2) format("woff2"); font-weight: 400 600; unicode-range: U+0100-02BA, U+1E00-1E9F, U+20A0-20C0; }
+@font-face { font-family: "Saira Semi Condensed"; src: url(fonts/saira-lat.woff2) format("woff2"); font-weight: 400 600; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+2000-206F, U+20AC, U+2122; }
+@font-face { font-family: "Saira Semi Condensed"; src: url(fonts/saira-bold-ext.woff2) format("woff2"); font-weight: 601 900; unicode-range: U+0100-02BA, U+1E00-1E9F, U+20A0-20C0; }
+@font-face { font-family: "Saira Semi Condensed"; src: url(fonts/saira-bold-lat.woff2) format("woff2"); font-weight: 601 900; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+2000-206F, U+20AC, U+2122; }
+@font-face { font-family: Fredoka; src: url(fonts/fredoka-ext.woff2) format("woff2"); font-weight: 400 700; unicode-range: U+0100-02BA, U+1E00-1E9F, U+20A0-20C0; }
+@font-face { font-family: Fredoka; src: url(fonts/fredoka-lat.woff2) format("woff2"); font-weight: 400 700; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+2000-206F, U+20AC, U+2122; }
+@font-face { font-family: Jost; src: url(fonts/jost-ext.woff2) format("woff2"); font-weight: 400 700; unicode-range: U+0100-02BA, U+1E00-1E9F, U+20A0-20C0; }
+@font-face { font-family: Jost; src: url(fonts/jost-lat.woff2) format("woff2"); font-weight: 400 700; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+2000-206F, U+20AC, U+2122; }
+
+/* ---------- Track: a blue running track. Lanes, white lines, yellow for how far each one runs. ---------- */
+[data-theme="track"] { --ground: #1f5fd0; --ground-deep: #184ca8; --ink: #fff; --accent: #ffd21f; scrollbar-color: #fff transparent; }
+[data-theme="track"] body { font-family: "Saira Semi Condensed", sans-serif; }
+[data-theme="track"] ::selection { background: #ffd21f; color: #0a1f4d; }
+[data-theme="track"] h1 { font-weight: 700; }
+[data-theme="track"] #run { border-radius: 0; color: #0a1f4d; }
+[data-theme="track"] #run:hover:not(:disabled) { background: #ffe168; }
+[data-theme="track"] #run:active:not(:disabled) { background: #eabc00; }
+[data-theme="track"] #run:disabled { color: #fff; }
+[data-theme="track"] #shelf { background: none; padding: 0; border-top: 2px solid #fff; border-bottom: 2px solid #fff; }
+[data-theme="track"] .tape { height: auto; min-height: 44px; margin: 0; border-radius: 0; background: none; color: #fff; grid-template-columns: 1fr 64px; border-bottom: 2px solid #fff; transition: background .12s; }
+[data-theme="track"] .tape:last-child { border-bottom: 0; }
+[data-theme="track"] .tape::after { content: ""; position: absolute; left: 0; bottom: 0; height: 4px; width: calc(var(--min) / 60 * 100%); max-width: 100%; background: #ffd21f; }
+[data-theme="track"] .tape:hover, [data-theme="track"] .tape:focus-visible { transform: none; background: #184ca8; }
+[data-theme="track"] .tape:focus-visible { outline-color: #fff; }
+[data-theme="track"] :is(.tape img, .noimg) { display: none; }
+[data-theme="track"] .txt { padding: 6px 8px 10px 16px; }
+[data-theme="track"] .t { -webkit-line-clamp: 1; font-size: 15px; }
+[data-theme="track"] .len { flex-direction: row; align-items: baseline; justify-content: flex-end; gap: 3px; align-self: center; padding: 0 16px 4px 0; border: 0; font-weight: 700; font-size: 20px; font-variant-numeric: tabular-nums; }
+[data-theme="track"] .msg { color: #fff; }
+[data-theme="track"] .switches button { border-radius: 0; }
+[data-theme="track"] .switches [aria-checked="true"] { background: #fff; color: #0a1f4d; }
+[data-theme="track"] .switches button:disabled { background: none; color: #fff; }
+
+/* ---------- Album: a sticker album. Two to a row, white-edged, stuck on by hand. ---------- */
+[data-theme="album"] { --ground: #a9e5c8; --ground-deep: #86d1ad; --ink: #10284a; --accent: #1d3fbb; }
+[data-theme="album"] body { font-family: Fredoka, sans-serif; }
+[data-theme="album"] h1 { font-weight: 600; }
+[data-theme="album"] #run { border-radius: 12px; font-weight: 600; }
+[data-theme="album"] #run:hover:not(:disabled) { background: #173298; }
+[data-theme="album"] #run:active:not(:disabled) { background: #112675; }
+[data-theme="album"] #shelf { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 12px; align-content: start; background: none; padding: 6px 16px 14px; border-bottom: 2px dashed #10284a; }
+[data-theme="album"] .tape { display: block; height: 176px; margin: 0; padding: 6px; border-radius: 8px; background: #fff; box-shadow: 0 1px 2px rgb(16 40 74 / .35); transition: transform .22s var(--out), box-shadow .22s var(--out); }
+[data-theme="album"] .tape:nth-child(4n + 1) { transform: rotate(-1.2deg); }
+[data-theme="album"] .tape:nth-child(4n + 2) { transform: rotate(.8deg); }
+[data-theme="album"] .tape:nth-child(4n + 3) { transform: rotate(.5deg); }
+[data-theme="album"] .tape:nth-child(4n) { transform: rotate(-.7deg); }
+[data-theme="album"] .tape:is(:hover, :focus-visible) { transform: translateY(-3px); box-shadow: 0 6px 12px rgb(16 40 74 / .3); }
+[data-theme="album"] :is(.tape img, .noimg) { width: 100%; height: 86px; border-radius: 4px; }
+[data-theme="album"] .txt { padding: 6px 4px 0; }
+[data-theme="album"] .t { font-weight: 500; -webkit-line-clamp: 3; }
+[data-theme="album"] .c { padding-right: 0; }
+[data-theme="album"] .len { position: absolute; top: 2px; left: 2px; min-width: 34px; height: 34px; padding: 0 4px; border: 0; border-radius: 8px 4px 12px; background: var(--label); font-weight: 700; font-size: 17px; line-height: 16px; }
+[data-theme="album"] .len small { font-size: 10px; line-height: 10px; }
+[data-theme="album"] .msg { grid-column: 1 / -1; color: #10284a; padding: 24px 0; }
+[data-theme="album"] .msg b { color: #10284a; }
+[data-theme="album"] .switches button { border-radius: 10px; }
+[data-theme="album"] :is(.switches b, .looks [aria-checked="true"]) { font-weight: 700; }
+
+/* ---------- Slides: a projector in a dark-teal room. One mounted slide at a time, scroll for the next. ---------- */
+[data-theme="slides"] { --ground: #0d5c63; --ground-deep: #0a474d; --ink: #fff; --accent: #ffb48a; scrollbar-color: #fff transparent; }
+[data-theme="slides"] body { font-family: Jost, sans-serif; font-size: 15px; }
+[data-theme="slides"] h1 { font-weight: 600; }
+[data-theme="slides"] #run { border-radius: 6px; color: #07343a; font-weight: 600; }
+[data-theme="slides"] #run:hover:not(:disabled) { background: #ffc7a8; }
+[data-theme="slides"] #run:active:not(:disabled) { background: #f39c6d; }
+[data-theme="slides"] #run:disabled { color: #fff; }
+[data-theme="slides"] #shelf { display: flex; gap: 12px; height: 290px; max-height: none; background: var(--ground-deep); padding: 14px 32px 10px; overflow: auto hidden; scroll-snap-type: x mandatory; scroll-padding: 0 32px; }
+[data-theme="slides"] .tape { flex: 0 0 316px; display: grid; grid-template: auto 1fr / 1fr auto; height: 100%; margin: 0; padding: 14px 14px 10px; border-radius: 10px; background: #f2f4f3; color: #07343a; scroll-snap-align: center; transition: none; }
+[data-theme="slides"] .tape:is(:hover, :focus-visible) { transform: none; }
+[data-theme="slides"] .tape:focus-visible { outline-color: #ffb48a; }
+[data-theme="slides"] :is(.tape img, .noimg) { grid-column: 1 / -1; width: 288px; height: 162px; border-radius: 4px; }
+[data-theme="slides"] .txt { padding: 8px 8px 0 0; align-self: start; }
+[data-theme="slides"] .t { font-size: 17px; line-height: 21px; font-weight: 500; }
+[data-theme="slides"] .c { font-size: 14px; line-height: 18px; }
+[data-theme="slides"] .len { align-self: start; padding: 9px 0 0; border: 0; font-weight: 500; font-size: 26px; line-height: 24px; }
+[data-theme="slides"] .msg { color: #fff; }
+[data-theme="slides"] .switches button { border-radius: 6px; }
+[data-theme="slides"] .switches [aria-checked="true"] { background: #f2f4f3; color: #07343a; }
+[data-theme="slides"] .switches button:disabled { background: none; color: #fff; }
+[data-theme="slides"] :is(.switches b, .looks [aria-checked="true"]) { font-weight: 700; }
+@media (prefers-reduced-motion: reduce) { [data-theme] .tape { transition: none; } }
