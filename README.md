@@ -58,7 +58,7 @@ Copy `tools/discover/config.example.json` to `data/discover/config.json` to set 
 
 ## Change how the rows look
 
-Click "customise" next to News or Discover on the YouTube home page. Each row has its own settings, and changes show up straight away.
+Click "customise" next to News or Discover on the YouTube home page, or open "Row looks" in the toolbar popup. Each row has its own settings, and changes show up straight away.
 
 ![News and Discover rows with different styles and backgrounds](docs/rows.png)
 

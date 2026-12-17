@@ -214,7 +214,7 @@
   const minutes = d => { const p = String(d || "").split(":").map(Number); return p.length > 1 && p.every(Number.isFinite) ? Math.max(1, Math.round(p.reduce((a, x) => a * 60 + x, 0) / 60)) : 0; };
   // ---------- Discover (discovery server, reached through the service worker) ----------
   let discover = [];
-  let discoverAt = 0;
+  let discoverAt = 0, discoverLoaded = false, discoverTries = 0;
   const DISC_MAX = 16;
   const dismissed = new Set();
   const chKey = it => "ch:" + (it.channelId || it.channel);
@@ -223,12 +223,17 @@
     if (!force && Date.now() - discoverAt < 60e3) return;
     discoverAt = Date.now();
     try {
+      const failed = () => { // the service worker may still be waking up
+        discoverAt = 0;
+        if (++discoverTries < 5) setTimeout(() => loadDiscover(true), 1500 * discoverTries); else { discoverLoaded = true; render(); }
+      };
       chrome.runtime.sendMessage({ type: "discover:get" }).then(r => {
-        if (!r || !Array.isArray(r.items)) return;
+        if (!r || !Array.isArray(r.items)) return failed();
+        discoverLoaded = true; discoverTries = 0;
         const w = LS.read("yth:watched", {});
         discover = r.items.filter(i => !w[i.id] && !dismissed.has(i.id) && !dismissed.has(chKey(i)));
         render();
-      }).catch(() => {});
+      }).catch(failed);
     } catch {}
   }
   // Refresh button: asks the discovery server for a full run from scratch (new interest profile, full watch
@@ -532,7 +537,7 @@
     Rows.apply(s, name);
     return s;
   }
-  const contentSig = () => JSON.stringify([settings.news, settings.discover, refreshing, refreshNote, brandRev, news.slice(0, NEWS_MAX).map(n => n.id), discover.slice(0, DISC_MAX).map(d => d.id), LS.read("yth:newsCollapsed", false), LS.read("yth:discCollapsed", false)]);
+  const contentSig = () => JSON.stringify([discoverLoaded, settings.news, settings.discover, refreshing, refreshNote, brandRev, news.slice(0, NEWS_MAX).map(n => n.id), discover.slice(0, DISC_MAX).map(d => d.id), LS.read("yth:newsCollapsed", false), LS.read("yth:discCollapsed", false)]);
   function render() {
     if (!isHome()) return;
     loadBrand();
@@ -560,7 +565,7 @@
     root.replaceChildren(
       el("style", { text: CSS + Rows.css }),
       settings.news ? section("news", "News", "yth:newsCollapsed", news.slice(0, NEWS_MAX), newsCard, "No unseen news right now.", statsInfo()) : "",
-      settings.discover ? section("discover", "Discover", "yth:discCollapsed", discover.slice(0, DISC_MAX), discoverCard, "Nothing new yet. The discovery server looks for new videos every 4 hours.", refreshBtn()) : "");
+      settings.discover ? section("discover", "Discover", "yth:discCollapsed", discover.slice(0, DISC_MAX), discoverCard, discoverLoaded ? "Nothing new yet. The discovery server looks for new videos every 4 hours." : "Loading…", refreshBtn()) : "");
     root.querySelectorAll(".dcard a.yth-card").forEach(c => dio.observe(c));
     root.querySelectorAll(".row").forEach((r, i) => { if (keep[i]) r.scrollLeft = keep[i]; });
   }

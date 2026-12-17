@@ -32,7 +32,7 @@
 [data-theme="track"] .t { -webkit-line-clamp: 1; font-size: 15px; }
 [data-theme="track"] .len { flex-direction: row; align-items: baseline; justify-content: flex-end; gap: 3px; align-self: center; padding: 0 16px 4px 0; border: 0; font-weight: 700; font-size: 20px; font-variant-numeric: tabular-nums; }
 [data-theme="track"] .msg { color: #fff; }
-[data-theme="track"] :is(.switches button, .look select) { border-radius: 0; }
+[data-theme="track"] :is(.switches button, .last select, #openRows, .which button, .look .seg, .look .foot button, .look .file) { border-radius: 0; }
 [data-theme="track"] .switches [aria-checked="true"] { background: #fff; color: #0a1f4d; }
 [data-theme="track"] .switches button:disabled { background: none; color: #fff; }
 
@@ -58,7 +58,7 @@
 [data-theme="album"] .len small { font-size: 10px; line-height: 10px; }
 [data-theme="album"] .msg { grid-column: 1 / -1; color: #10284a; padding: 24px 0; }
 [data-theme="album"] .msg b { color: #10284a; }
-[data-theme="album"] :is(.switches button, .look select) { border-radius: 10px; }
+[data-theme="album"] :is(.switches button, .last select, #openRows, .which button, .look .seg, .look .foot button, .look .file) { border-radius: 10px; }
 [data-theme="album"] .switches b { font-weight: 700; }
 
 /* ---------- Slides: mounted slides, scrolled sideways ---------- */
@@ -79,7 +79,7 @@
 [data-theme="slides"] .c { font-size: 14px; line-height: 18px; }
 [data-theme="slides"] .len { align-self: start; padding: 9px 0 0; border: 0; font-weight: 500; font-size: 26px; line-height: 24px; }
 [data-theme="slides"] .msg { color: #fff; }
-[data-theme="slides"] :is(.switches button, .look select) { border-radius: 6px; }
+[data-theme="slides"] :is(.switches button, .last select, #openRows, .which button, .look .seg, .look .foot button, .look .file) { border-radius: 6px; }
 [data-theme="slides"] .switches [aria-checked="true"] { background: #f2f4f3; color: #07343a; }
 [data-theme="slides"] .switches button:disabled { background: none; color: #fff; }
 [data-theme="slides"] .switches b { font-weight: 700; }

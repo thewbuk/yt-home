@@ -61,8 +61,30 @@ footer { padding: 12px 16px 8px; }
 .switches button:disabled { cursor: default; box-shadow: none; background: none; color: var(--ink); }
 .switches button:disabled b::after { content: "Off"; }
 /* theme dropdown: the other themes live in themes.css */
-.look { display: flex; align-items: center; justify-content: space-between; margin-top: 8px; font-weight: 600; }
-.look select { appearance: none; min-height: 36px; min-width: 124px; padding: 0 32px 0 10px; border: 2px solid var(--ink); border-radius: 4px; background: linear-gradient(45deg, transparent 50%, var(--ink) 50%) right 16px center / 6px 6px no-repeat, linear-gradient(-45deg, transparent 50%, var(--ink) 50%) right 10px center / 6px 6px no-repeat, var(--ground); color: var(--ink); font: inherit; font-weight: 700; cursor: pointer; }
-.look select:hover { background-color: var(--ground-deep); }
-.look option { background: var(--ground); color: var(--ink); }
+.last { display: flex; align-items: center; justify-content: space-between; margin-top: 8px; font-weight: 600; }
+.last label { display: flex; align-items: center; gap: 10px; }
+#openRows { min-height: 36px; padding: 0 12px; border: 2px solid var(--ink); border-radius: 4px; font-weight: 700; }
+#openRows:hover { background: var(--ground-deep); }
+.last select { appearance: none; min-height: 36px; min-width: 112px; padding: 0 32px 0 10px; border: 2px solid var(--ink); border-radius: 4px; background: linear-gradient(45deg, transparent 50%, var(--ink) 50%) right 16px center / 6px 6px no-repeat, linear-gradient(-45deg, transparent 50%, var(--ink) 50%) right 10px center / 6px 6px no-repeat, var(--ground); color: var(--ink); font: inherit; font-weight: 700; cursor: pointer; }
+.last select:hover { background-color: var(--ground-deep); }
+.last option { background: var(--ground); color: var(--ink); }
+/* the row looks view: same controls as the panel on YouTube (rows.js), in the popup theme's colours */
+[hidden] { display: none !important; }
+#rowsView { padding: 8px 16px 16px; --yt-spec-text-primary: var(--ink); --yt-spec-text-secondary: var(--ink); --yt-spec-base-background: var(--ground); --yt-spec-menu-background: var(--ground); }
+.bar { display: flex; align-items: center; gap: 4px; margin-left: -10px; }
+#back { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 4px; }
+#back:hover { background: var(--ground-deep); }
+#back svg { fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.which { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin: 8px 0 16px; }
+.which button { min-height: 44px; border-radius: 4px; background: var(--ground-deep); font-weight: 700; }
+.which [aria-checked="true"] { background: var(--ink); color: var(--ground); }
+.which button:not([aria-checked="true"]):hover { box-shadow: inset 0 0 0 2px var(--ink); }
+#rowPanel.look { position: static; width: auto; padding: 0; border-radius: 0; background: none; color: var(--ink); box-shadow: none; font-size: 14px; }
+#rowPanel { --yth-plain: #0f0f0f; }
+#rowPanel .sty { font-size: 13px; }
+#rowPanel .sty i { outline-color: var(--ink); }
+#rowPanel .seg:not(:has(:checked)) { background: var(--ground-deep); }
+#rowPanel :is(.foot button, .file) { border: 2px solid var(--ink); font-weight: 700; }
+#rowPanel :is(.foot button, .file):hover { background: var(--ground-deep); }
+#rowPanel .foot { border-top: 0; padding-top: 0; }
 @media (prefers-reduced-motion: reduce) { .tape { transition: none; } .running .reel { animation: none; } }

@@ -113,6 +113,30 @@ $("shelf").addEventListener("wheel", e => {
   s.scrollBy({ left: Math.sign(e.deltaY) * 328, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
 }, { passive: false });
 
+// ---------- row looks ----------
+const Rows = globalThis.YTH_ROWS; // rows.js: the same controls as "customise" on YouTube
+document.head.prepend(Object.assign(el("style"), { textContent: Rows.panelCss })); // first, so popup.css and themes.css win
+let row = "news";
+const tabs = [...document.querySelectorAll(".which button")];
+function showRow(r) {
+  row = r;
+  for (const b of tabs) { const on = b.dataset.row === r; b.setAttribute("aria-checked", String(on)); b.tabIndex = on ? 0 : -1; }
+  Rows.fill($("rowPanel"), r);
+}
+function showView(rows) {
+  for (const e of document.querySelectorAll(".v-main")) e.hidden = rows;
+  $("rowsView").hidden = !rows;
+  if (rows) { showRow(row); $("back").focus(); } else $("openRows").focus();
+}
+for (const [i, b] of tabs.entries()) {
+  b.addEventListener("click", () => showRow(b.dataset.row));
+  b.addEventListener("keydown", e => { if (/^Arrow/.test(e.key)) { e.preventDefault(); const n = tabs[1 - i]; n.click(); n.focus(); } });
+}
+$("openRows").addEventListener("click", () => showView(true));
+$("back").addEventListener("click", () => showView(false));
+let rowsReady = false;
+Rows.start(() => { if (!rowsReady) { rowsReady = true; if (!$("rowsView").hidden) showRow(row); } });
+
 // ---------- what the last home load hid ----------
 const REASON = { "Watched": "watched", "Seen 3× already": "seen before", "Duplicates": "duplicates", "Over channel cap": "over the channel limit", "Shorts": "Shorts", "Promo shelves": "promo shelves" };
 function paintHidden(l) {

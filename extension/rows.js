@@ -1,4 +1,5 @@
-// Look of the News and Discover rows: style, background, card size. Loaded before content.js, which draws the rows.
+// Look of the News and Discover rows: style, background, card size. Used by content.js, which draws the rows,
+// and by the toolbar popup, which shows the same controls.
 // Settings live in chrome.storage.local: "rows" = { news: {...}, discover: {...} }, pictures in "rowPicture:<row>".
 (function () {
   "use strict";
@@ -68,7 +69,9 @@
     [data-bg="picture"] .empty { width: max-content; padding: 8px 12px; border-radius: 8px; background: var(--yt-spec-base-background, #0f0f0f); }
     @media (prefers-reduced-motion: reduce) { [data-style="tapes"] .row > * { transition: none; } }
 
-    /* the customise panel, dressed like YouTube's own menus */
+  `;
+  // The controls. They take their colours from YouTube's variables; popup.css sets the same ones from the popup theme.
+  const panelCss = `
     .look { position: fixed; inset: auto; margin: 0; width: 344px; box-sizing: border-box; padding: 16px; border: 0; border-radius: 12px; background: var(--yt-spec-menu-background, #282828); color: var(--yt-spec-text-primary, #f1f1f1); box-shadow: 0 4px 32px rgba(0,0,0,.5); font-size: 14px; line-height: 20px; }
     .look:focus { outline: none; }
     .look fieldset { border: 0; margin: 0 0 16px; padding: 0; min-width: 0; }
@@ -80,19 +83,21 @@
     .look .sty i { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; height: 40px; margin-bottom: 4px; padding: 7px; box-sizing: border-box; border-radius: 6px; background: var(--b); outline: 1px solid rgb(128 128 128 / .5); }
     .look .sty i::before, .look .sty i::after { content: ""; border-radius: 2px; background: var(--c1); }
     .look .sty i::after { background: var(--c2); }
-    .look input:checked + i { outline: 3px solid var(--yt-spec-call-to-action, #3ea6ff); }
+    .look input:checked + i { outline: 3px solid var(--yt-spec-text-primary, #f1f1f1); outline-offset: 1px; }
     .look .sty:has(:checked) { font-weight: 700; }
     .look .seg { flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 0 8px; box-sizing: border-box; border-radius: 8px; background: rgb(128 128 128 / .2); }
     .look .seg:hover { outline: 1px solid var(--yt-spec-text-secondary, #aaa); }
     .look .seg:has(:checked) { background: var(--yt-spec-text-primary, #f1f1f1); color: var(--yt-spec-base-background, #0f0f0f); font-weight: 500; }
-    .look :is(.seg, .sty):has(:focus-visible), .look button:focus-visible, .look input:focus-visible { outline: 2px solid var(--yt-spec-call-to-action, #3ea6ff); outline-offset: 2px; }
+    .look :is(.seg, .sty, .file):has(:focus-visible), .look button:focus-visible, .look input:focus-visible { outline: 2px solid var(--yt-spec-text-primary, #f1f1f1); outline-offset: 3px; }
     .look .more-bg { display: flex; align-items: center; gap: 12px; min-height: 40px; margin-top: 8px; }
     .look input[type="color"] { width: 64px; height: 36px; padding: 0; border: 0; border-radius: 6px; background: none; cursor: pointer; }
     .look .check { display: flex; align-items: center; gap: 10px; min-height: 36px; margin-bottom: 8px; }
-    .look .check input { width: 18px; height: 18px; accent-color: var(--yt-spec-call-to-action, #3ea6ff); }
-    .look .foot { display: flex; justify-content: space-between; }
-    .look .foot button, .look .file { display: inline-flex; align-items: center; min-height: 36px; padding: 0; color: var(--yt-spec-call-to-action, #3ea6ff); font-size: 14px; font-weight: 500; }
-    .look .foot button:hover, .look .file:hover { text-decoration: underline; text-underline-offset: 4px; }
+    .look .check input { width: 18px; height: 18px; accent-color: var(--yt-spec-text-primary, #f1f1f1); }
+    .look .foot { display: flex; gap: 8px; padding-top: 12px; border-top: 1px solid rgb(128 128 128 / .35); }
+    .look .foot button, .look .file { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 14px; box-sizing: border-box; border: 1px solid rgb(128 128 128 / .7); border-radius: 8px; background: none; color: inherit; font: inherit; font-weight: 500; cursor: pointer; }
+    .look .foot button:first-child { flex: 1; }
+    .look .foot button:hover, .look .file:hover { background: rgb(128 128 128 / .2); }
+    .look .foot button:active, .look .file:active { background: rgb(128 128 128 / .35); }
     .look [hidden] { display: none; }
     .look .err { color: var(--yt-spec-text-secondary, #aaa); font-size: 13px; }
   `;
@@ -164,7 +169,7 @@
     e.append(...kids.flat().filter(Boolean));
     return e;
   }
-  const PREVIEW = { plain: "var(--yt-spec-base-background),#888,#888", album: "#a9e5c8,#fff,#fff", tapes: "#3a0620,#ffe14a,#8fe3c0", track: "#1f5fd0,#fff,#ffd21f", slides: "#0d5c63,#f2f4f3,#f2f4f3" };
+  const PREVIEW = { plain: ["var(--yth-plain, var(--yt-spec-base-background))", "#888", "#888"], album: ["#a9e5c8", "#fff", "#fff"], tapes: ["#3a0620", "#ffe14a", "#8fe3c0"], track: ["#1f5fd0", "#fff", "#ffd21f"], slides: ["#0d5c63", "#f2f4f3", "#f2f4f3"] }; // background, card, card
   function fill(panel, name) {
     const r = rows[name];
     const radio = (group, value, label, cls, icon) => el("label", { class: cls },
@@ -186,18 +191,18 @@
       fileText.textContent = pictures[name] ? "Change picture" : "Choose a picture";
       colour.value = now.colour;
     };
-    panel.setAttribute("aria-label", `Customise the ${NAMES[name]} row`);
+    if (panel.getAttribute("role") === "dialog") panel.setAttribute("aria-label", `Customise the ${NAMES[name]} row`);
     panel.replaceChildren(...[
       el("fieldset", {}, el("legend", { text: `${NAMES[name]} row style` }), el("div", { class: "opts" }, STYLES.map(([v, label]) => {
-        const [b, c1, c2] = PREVIEW[v].split(",");
+        const [b, c1, c2] = PREVIEW[v];
         return radio("style", v, label, "sty", el("i", { style: `--b:${b};--c1:${c1};--c2:${c2}` }));
       }))),
       el("fieldset", {}, el("legend", { text: "Background" }), el("div", { class: "opts" }, radio("bg", "style", "From style", "seg"), radio("bg", "colour", "Colour", "seg"), radio("bg", "picture", "Picture", "seg")), colourLine, picLine),
       el("fieldset", {}, el("legend", { text: "Card size" }), el("div", { class: "opts" }, radio("size", "small", "Small", "seg"), radio("size", "medium", "Medium", "seg"), radio("size", "large", "Large", "seg"))),
       name === "discover" ? el("label", { class: "check" }, el("input", { type: "checkbox", checked: r.why, onchange: e => save(name, { why: e.target.checked }) }), "Show why each video was picked") : null,
       el("div", { class: "foot" },
-        el("button", { type: "button", text: `Copy to ${name === "news" ? "Discover" : "News"}`, onclick: () => copy(name) }),
-        el("button", { type: "button", text: "Reset", onclick: () => { pictures[name] = ""; try { chrome.storage.local.remove("rowPicture:" + name); } catch {} save(name, DEFAULT); fill(panel, name); panel.querySelector("input:checked").focus(); } }))].filter(Boolean));
+        el("button", { type: "button", text: `Use this for ${name === "news" ? "Discover" : "News"} too`, onclick: e => { copy(name); const b = e.currentTarget, was = b.textContent; b.textContent = "Done"; setTimeout(() => { b.textContent = was; }, 1200); } }),
+        el("button", { type: "button", text: "Reset", "aria-label": `Reset the ${NAMES[name]} row`, onclick: () => { pictures[name] = ""; try { chrome.storage.local.remove("rowPicture:" + name); } catch {} save(name, DEFAULT); fill(panel, name); panel.querySelector("input:checked").focus(); } }))].filter(Boolean));
     sync();
   }
   function copy(from) {
@@ -223,5 +228,5 @@
   }
   const button = name => el("button", { type: "button", text: "customise", "aria-haspopup": "dialog", "aria-label": `Customise the ${NAMES[name]} row`, onclick: e => open(e.currentTarget, name) });
 
-  globalThis.YTH_ROWS = { css, start, apply, button };
+  globalThis.YTH_ROWS = { css: css + panelCss, panelCss, start, apply, button, fill, NAMES };
 })();
