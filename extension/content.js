@@ -205,6 +205,10 @@
     .m { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
     .m + .m { margin-top:0; }
     .empty { font-size:13px; color: var(--yt-spec-text-secondary,#aaa); }
+    .updated { display:flex; align-items:center; gap:12px; font-size:14px; color: var(--yt-spec-text-primary,#f1f1f1); }
+    .reload { height:36px; padding:0 16px; border:0; border-radius:18px; background: var(--yt-spec-text-primary,#f1f1f1); color: var(--yt-spec-base-background,#0f0f0f); font: 500 14px/36px Roboto, Arial, sans-serif; cursor:pointer; }
+    .reload:hover { opacity:.85; }
+    .reload:focus-visible { outline: 2px solid var(--yt-spec-text-primary,#f1f1f1); outline-offset: 2px; }
     section + section { margin-top: 18px; }
     .rwrap { display:inline-flex; align-items:center; gap:6px; }
     .rwrap .sub { margin-right: 8px; }
@@ -254,6 +258,19 @@
   const dismissed = new Set();
   const chKey = it => "ch:" + (it.channelId || it.channel);
   function sendEvents(events) { try { chrome.runtime.sendMessage({ type: "discover:events", events }).catch(() => {}); } catch {} }
+  // After yt-home is updated or reloaded, this copy of the script is cut off from the extension until the page reloads.
+  const alive = () => { try { return !!chrome.runtime?.id; } catch { return false; } };
+  const updatedNote = () => el("div", { class: "updated" }, el("span", { text: "yt-home was updated. Reload the page to see Discover." }),
+    el("button", { class: "reload", type: "button", text: "Reload", onclick: () => location.reload() }));
+  // After yt-home is updated, this page is cut off from it (checked every few seconds; it costs nothing). A home page you can't
+  // see then reloads itself; one on screen says so and offers a Reload button, and reloads once you switch away. Videos are left alone.
+  function updated() {
+    if (!isHome()) return;
+    if (document.hidden) return location.reload();
+    render();
+    document.addEventListener("visibilitychange", () => { if (document.hidden && isHome()) location.reload(); });
+  }
+  if (alive()) { const watch = setInterval(() => { if (!alive()) { clearInterval(watch); updated(); } }, 3000); }
   function loadDiscover(force) {
     if (!force && Date.now() - discoverAt < 60e3) return;
     discoverAt = Date.now();
@@ -269,7 +286,7 @@
         discover = r.items.filter(i => !w[i.id] && !dismissed.has(i.id) && !dismissed.has(chKey(i)));
         render();
       }).catch(failed);
-    } catch {}
+    } catch { if (!alive()) { discoverLoaded = true; render(); } }
   }
   // Refresh button: asks for a full run from scratch (new interest profile, full watch
   // history, new searches), then polls until the new feed is written and swaps it in. Dismissals are kept.
@@ -531,11 +548,11 @@
         Rows.button(name, icon("sliders"))),
       items.length
         ? scroller(el("div", { class: "row" }, items.map(makeCard)), collapsed)
-        : el("div", { class: collapsed ? "empty collapsed" : "empty", text: emptyText }));
+        : el("div", { class: collapsed ? "empty collapsed" : "empty" }, emptyText));
     Rows.apply(s, name);
     return s;
   }
-  const contentSig = () => JSON.stringify([discoverLoaded, settings.news, settings.discover, refreshing, refreshNote, news.slice(0, NEWS_MAX).map(n => n.id), discover.slice(0, DISC_MAX).map(d => d.id), LS.read("yth:newsCollapsed", false), LS.read("yth:discCollapsed", false)]);
+  const contentSig = () => JSON.stringify([alive(), discoverLoaded, settings.news, settings.discover, refreshing, refreshNote, news.slice(0, NEWS_MAX).map(n => n.id), discover.slice(0, DISC_MAX).map(d => d.id), LS.read("yth:newsCollapsed", false), LS.read("yth:discCollapsed", false)]);
   function render() {
     if (!isHome()) return;
     loadBrand();
@@ -564,7 +581,7 @@
     root.replaceChildren(
       el("style", { text: CSS + Rows.css }),
       settings.news ? section("news", "News", "yth:newsCollapsed", news.slice(0, NEWS_MAX), newsCard, "No unseen news right now.", statsInfo()) : "",
-      settings.discover ? section("discover", "Discover", "yth:discCollapsed", discover.slice(0, DISC_MAX), discoverCard, discoverLoaded ? "Nothing here yet. New videos are looked for every 4 hours, or when you press ↻." : "Loading…", refreshBtn()) : "");
+      settings.discover ? section("discover", "Discover", "yth:discCollapsed", discover.slice(0, DISC_MAX), discoverCard, !alive() ? updatedNote() : discoverLoaded ? "Nothing here yet. New videos are looked for every 4 hours, or when you press ↻." : "Loading…", refreshBtn()) : "");
     root.querySelectorAll(".dcard a.yth-card").forEach(c => dio.observe(c));
     root.querySelectorAll(".row").forEach((r, i) => { if (keep[i]) r.scrollLeft = keep[i]; });
     if (openPanel) root.querySelector(`section[data-row="${openPanel}"] [aria-haspopup="dialog"]`)?.click(); // the rebuild removed it

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "yt-home",
-  "version": "0.12.0",
+  "version": "0.12.1",
   "description": "Stops the YouTube home page showing you the same videos over and over, and finds new ones for you.",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA+AarIj9XIeRDOU4fwH0wx0tXkMy7uN7JbpZYzKq955MESdouMLrOPMf8gaYeCYU7QMNlblqUI/SDUGEVPGHPjFFw8G+mwV5vmVH1m9L5atzBTyHKvgzpiJ0GI15d/ZYipvVzpEQAfW1yz3dJRc/5E9DuBTKfeMtDsfxHPnMXeUD2FwlPF5za5apNxFM/6IJkhceGUSdtNu3BuU/bQGM0YCBK1HAdd6IH1I4ZNPkSBbYDOcl0RZfb00bWlAogB4hbJ+LeYWCVc0JI6Kw8AKupJPfFRWb9VDIFgZoSM3LZ7issk7yXkrypBsnYCXP6QRpStO4pMfoBIELMrMTC8xKgmwIDAQAB",
   "content_scripts": [
