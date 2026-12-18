@@ -50,6 +50,7 @@
       const r = await E.discover({
         account: await Store.get("account"), events: await Store.get("events", []), state: await Store.get("state", {}), profile: await Store.get("profile"),
         ask: key ? E.askWithKey(ranker, key) : null,
+        topics: await Store.get("topics"),
         save: (what, value) => what === "candidates" ? null : Store.set(what, value),
         log: (...a) => console.log(...a),
       }, { reprofile: fresh });
@@ -86,6 +87,13 @@
       const { next, result } = E.mergeAccount(data, await Store.get("account"));
       if (next) { await Store.set("account", next); await maybeStart(); }
       return result;
+    },
+    topics: async () => E.topicsView(await Store.get("profile"), await Store.get("topics", { removed: [], added: [] })),
+    async setTopics(body) {
+      const t = E.cleanTopics(body);
+      if (!t) return { ok: false };
+      await Store.set("topics", t);
+      return E.topicsView(await Store.get("profile"), t);
     },
     setRanker: async r => { await Store.set("ranker", r); await Store.set("rankError", null); return { ok: true, ranker: r }; },
   };

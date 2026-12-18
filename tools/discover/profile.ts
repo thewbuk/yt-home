@@ -4,7 +4,9 @@ import type { Channel } from "./account";
 import type { Ask } from "./ask";
 import { config } from "./config";
 
-export type Interest = { name: string; weight: number; description: string; queries: string[]; keywords: string[]; exampleChannels: string[]; seed?: boolean };
+export type Interest = { name: string; weight: number; description: string; queries: string[]; keywords: string[]; exampleChannels: string[]; seed?: boolean; mine?: boolean };
+/** Your own changes to the topics, from the popup: names to leave out and names to add. */
+export type Topics = { removed: string[]; added: string[] };
 export type Profile = { builtAt: string; historyN: number; topChannels: { name: string; id: string; n: number }[]; interests: Interest[]; avoid: string[]; fallback?: boolean };
 
 export function channelCounts(hist: Video[]) {
@@ -24,7 +26,7 @@ const PROFILE_SCHEMA = { type: "object", additionalProperties: false, required: 
   type: "object", additionalProperties: false, required: ["name", "weight", "description", "queries", "keywords", "exampleChannels"],
   properties: { name: { type: "string" }, weight: { type: "number" }, description: { type: "string" }, queries: LIST, keywords: LIST, exampleChannels: LIST } } } } };
 
-export async function buildProfile(hist: Video[], subs: Channel[], ask: Ask): Promise<Profile> {
+export async function buildProfile(hist: Video[], subs: Channel[], ask: Ask, removed: string[] = []): Promise<Profile> {
   const top = channelCounts(hist);
   const longform = hist.filter(v => (v.durationS ?? 999) >= 90);
   const lines = longform.slice(0, 350).map(v => `- ${v.title} [${v.channel}]`).join("\n");
@@ -45,7 +47,7 @@ For each interest give:
 - keywords: 8-15 lowercase words/short phrases typical of titles in this interest
 - exampleChannels: up to 4 channels from the history that fit
 
-Also give "avoid": up to 8 short phrases for content types this person clearly does NOT watch (inferred, e.g. "reaction videos", "kids content").
+${removed.length ? `The person removed these topics, so leave them out and don't rename them back in: ${removed.join("; ")}.\n\n` : ""}Also give "avoid": up to 8 short phrases for content types this person clearly does NOT watch (inferred, e.g. "reaction videos", "kids content").
 
 Return: {"interests":[...],"avoid":[...]}
 
@@ -94,6 +96,34 @@ export function fallbackProfile(hist: Video[]): Profile {
     return { name: c.name, weight: c.n, description: `Videos like those on ${c.name}.`, queries, keywords: [...freq].sort((a, b) => b[1] - a[1]).slice(0, 12).map(([w]) => w), exampleChannels: [c.name] };
   }).filter(i => i.queries.length);
   return withSeeds({ builtAt: new Date().toISOString(), historyN: hist.length, topChannels: top.slice(0, 60), interests, avoid: [], fallback: true });
+}
+
+const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+/** A topic you typed in: searched for under its own name, at the weight of an average learned interest. */
+function mine(name: string, weight: number): Interest {
+  return { name, weight, description: `Videos about ${name}.`, queries: [name, `${name} explained`, `${name} documentary`, `${name} deep dive`, `the history of ${name}`, `${name} in depth`],
+    keywords: [...new Set(tokens(name))], exampleChannels: [], mine: true };
+}
+/** What the popup shows: the topics as they will be searched, and your changes. */
+export function topicsView(p: Profile | null, t: Topics) {
+  const shown = p ? applyTopics(withSeeds(structuredClone(p)), t).interests : t.added.map(a => mine(a, 1 / Math.max(1, t.added.length)));
+  return { ok: true, fallback: !!p?.fallback, learned: !!p, removed: t.removed, added: t.added,
+    interests: shown.map(i => ({ name: i.name, weight: +i.weight.toFixed(3), seed: !!i.seed, mine: !!i.mine })) };
+}
+const list = (x: any) => Array.isArray(x) ? [...new Set(x.filter((s: any) => typeof s === "string").map((s: string) => s.trim().slice(0, 80)).filter(Boolean))].slice(0, 40) as string[] : null;
+export function cleanTopics(b: any): Topics | null { const removed = list(b?.removed), added = list(b?.added); return removed && added ? { removed, added } : null; }
+
+/** Applies your changes: removed topics go (and are avoided), added ones come in. */
+export function applyTopics(p: Profile, t: Topics | null | undefined): Profile {
+  if (!t) return p;
+  const kept = p.interests.filter(i => !t.removed.some(r => same(r, i.name)));
+  const learned = kept.filter(i => !i.seed);
+  const extra = t.added.filter(a => !kept.some(i => same(i.name, a)) && !t.removed.some(r => same(r, a)));
+  const each = 1 / Math.max(4, learned.length + extra.length);
+  const scale = learned.length ? 1 - each * extra.length : 0;
+  const sum = learned.reduce((s, i) => s + i.weight, 0) || 1;
+  for (const i of learned) i.weight = i.weight / sum * scale;
+  return { ...p, interests: [...learned, ...extra.map(a => mine(a, learned.length ? each : 1 / extra.length)), ...kept.filter(i => i.seed)], avoid: [...new Set([...p.avoid, ...t.removed])] };
 }
 
 /** Jaccard similarity of title token sets. */

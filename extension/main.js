@@ -11,7 +11,12 @@
   const LS = {
     read(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
   };
-  const cfg = () => Object.assign({}, Y.DEFAULTS, LS.read("yth:cfg", {}));
+  // The built-in news channels, with your changes from the popup ("yth:news", written by content.js).
+  function newsChannels() {
+    const { added = [], removed = [] } = LS.read("yth:news", {}), gone = new Set(removed.map(n => n.toLowerCase()));
+    return [...Y.DEFAULTS.newsChannels.filter(n => !gone.has(n.toLowerCase())), ...added];
+  }
+  const cfg = () => Object.assign({}, Y.DEFAULTS, { newsChannels: newsChannels() }, LS.read("yth:cfg", {}));
   if (LS.read("yth:off", false)) { console.info("[yt-home] disabled (localStorage yth:off)"); return; }
 
   let session = Y.newSession();
@@ -64,7 +69,8 @@
         let tok = null;
         JSON.stringify(j, (k, v) => { if (k === "continuationCommand" && v && v.token) tok = v.token; return v; });
         if (!tok) break;
-        await new Promise(r => setTimeout(r, 400 + Math.random() * 400));
+        // a short pause between pages, but not in a background tab: the browser slows timers there to about one a minute
+        if (!document.hidden) await new Promise(r => setTimeout(r, 400 + Math.random() * 400));
         j = await browse({ continuation: tok });
         out = out.concat(cards(j, keys));
       }

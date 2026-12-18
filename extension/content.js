@@ -26,9 +26,15 @@
     if (settings.enabled !== was) { LS.write("yth:off", !settings.enabled); if (isHome()) location.reload(); return; }
     onSettings();
   }
+  // Your changes to the News channels (popup). main.js reads them from localStorage when the home page loads.
+  const applyNews = n => LS.write("yth:news", n && Array.isArray(n.added) && Array.isArray(n.removed) ? n : { added: [], removed: [] });
   try {
-    chrome.storage.local.get("settings").then(r => applySettings(r.settings));
-    chrome.storage.onChanged.addListener((c, area) => { if (area === "local" && c.settings) applySettings(c.settings.newValue); });
+    chrome.storage.local.get(["settings", "news"]).then(r => { applySettings(r.settings); applyNews(r.news); });
+    chrome.storage.onChanged.addListener((c, area) => {
+      if (area !== "local") return;
+      if (c.settings) applySettings(c.settings.newValue);
+      if (c.news) applyNews(c.news.newValue);
+    });
   } catch {}
   // ---------- is the DeArrow extension here? ----------
   // Extensions can't list each other without a permission, but DeArrow marks the titles it replaces. The popup only

@@ -32,6 +32,8 @@ function remote({ url, token, name }) {
     async events(list) { const r = await post("/events", list); if (!r.ok) throw new Error(r.error); },
     account: data => post("/account", data),
     setRanker: ranker => post("/settings", { ranker }),
+    async topics() { const r = await api("/topics"); return r.ok ? r.json() : { ok: false, reason: r.status === 404 ? "old" : "other" }; },
+    setTopics: body => post("/topics", body),
     name,
   };
 }
@@ -76,6 +78,9 @@ async function accountSave(data) {
   try {
     const r = await (await backend()).account(data);
     await chrome.storage.session.set({ historyProblem: !r.ok && /history items/.test(r.error || "") });
+    // the names of the channels you subscribe to, for the News channels page to suggest
+    const names = (data?.channels || []).map(c => c?.channelRenderer?.title?.simpleText).filter(Boolean);
+    if (names.length) await chrome.storage.local.set({ subscribedNames: [...new Set(names)].sort((a, b) => a.localeCompare(b)) });
     return r;
   } catch (e) { return { ok: false, error: String(e) }; }
   finally { await chrome.storage.session.remove("syncLock"); }
@@ -146,6 +151,8 @@ const setup = {
     return { ok: true };
   },
   ranker: async ({ ranker }) => (await backend()).setRanker(ranker),
+  topics: async () => { try { return await (await backend()).topics(); } catch { return { ok: false, reason: "unreachable" }; } },
+  setTopics: async ({ removed, added }) => { try { return await (await backend()).setTopics({ removed, added }); } catch { return { ok: false, reason: "unreachable" }; } },
 };
 
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {

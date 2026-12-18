@@ -173,7 +173,7 @@
     required: ["name", "weight", "description", "queries", "keywords", "exampleChannels"],
     properties: { name: { type: "string" }, weight: { type: "number" }, description: { type: "string" }, queries: LIST, keywords: LIST, exampleChannels: LIST }
   } } } };
-  async function buildProfile(hist, subs, ask) {
+  async function buildProfile(hist, subs, ask, removed = []) {
     const top = channelCounts(hist);
     const longform = hist.filter((v) => (v.durationS ?? 999) >= 90);
     const lines = longform.slice(0, 350).map((v) => `- ${v.title} [${v.channel}]`).join(`
@@ -195,7 +195,9 @@ For each interest give:
 - keywords: 8-15 lowercase words/short phrases typical of titles in this interest
 - exampleChannels: up to 4 channels from the history that fit
 
-Also give "avoid": up to 8 short phrases for content types this person clearly does NOT watch (inferred, e.g. "reaction videos", "kids content").
+${removed.length ? `The person removed these topics, so leave them out and don't rename them back in: ${removed.join("; ")}.
+
+` : ""}Also give "avoid": up to 8 short phrases for content types this person clearly does NOT watch (inferred, e.g. "reaction videos", "kids content").
 
 Return: {"interests":[...],"avoid":[...]}
 
@@ -242,6 +244,47 @@ ${lines}`;
       return { name: c.name, weight: c.n, description: `Videos like those on ${c.name}.`, queries, keywords: [...freq].sort((a, b) => b[1] - a[1]).slice(0, 12).map(([w]) => w), exampleChannels: [c.name] };
     }).filter((i) => i.queries.length);
     return withSeeds({ builtAt: new Date().toISOString(), historyN: hist.length, topChannels: top.slice(0, 60), interests, avoid: [], fallback: true });
+  }
+  var same = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
+  function mine(name, weight) {
+    return {
+      name,
+      weight,
+      description: `Videos about ${name}.`,
+      queries: [name, `${name} explained`, `${name} documentary`, `${name} deep dive`, `the history of ${name}`, `${name} in depth`],
+      keywords: [...new Set(tokens(name))],
+      exampleChannels: [],
+      mine: true
+    };
+  }
+  function topicsView(p, t) {
+    const shown = p ? applyTopics(withSeeds(structuredClone(p)), t).interests : t.added.map((a) => mine(a, 1 / Math.max(1, t.added.length)));
+    return {
+      ok: true,
+      fallback: !!p?.fallback,
+      learned: !!p,
+      removed: t.removed,
+      added: t.added,
+      interests: shown.map((i) => ({ name: i.name, weight: +i.weight.toFixed(3), seed: !!i.seed, mine: !!i.mine }))
+    };
+  }
+  var list = (x) => Array.isArray(x) ? [...new Set(x.filter((s) => typeof s === "string").map((s) => s.trim().slice(0, 80)).filter(Boolean))].slice(0, 40) : null;
+  function cleanTopics(b) {
+    const removed = list(b?.removed), added = list(b?.added);
+    return removed && added ? { removed, added } : null;
+  }
+  function applyTopics(p, t) {
+    if (!t)
+      return p;
+    const kept = p.interests.filter((i) => !t.removed.some((r) => same(r, i.name)));
+    const learned = kept.filter((i) => !i.seed);
+    const extra = t.added.filter((a) => !kept.some((i) => same(i.name, a)) && !t.removed.some((r) => same(r, a)));
+    const each = 1 / Math.max(4, learned.length + extra.length);
+    const scale = learned.length ? 1 - each * extra.length : 0;
+    const sum = learned.reduce((s, i) => s + i.weight, 0) || 1;
+    for (const i of learned)
+      i.weight = i.weight / sum * scale;
+    return { ...p, interests: [...learned, ...extra.map((a) => mine(a, learned.length ? each : 1 / extra.length)), ...kept.filter((i) => i.seed)], avoid: [...new Set([...p.avoid, ...t.removed])] };
   }
   function jaccard(a, b) {
     if (!a.size || !b.size)
@@ -521,7 +564,7 @@ ${lines}`;
       try {
         if (!io.ask)
           throw new Error("ranking without AI");
-        profile = await buildProfile(hist, subs, io.ask);
+        profile = await buildProfile(hist, subs, io.ask, io.topics?.removed);
       } catch (e) {
         if (io.ask)
           rankError = reasonOf(e);
@@ -532,6 +575,7 @@ ${lines}`;
     }
     profile = withSeeds(profile);
     await io.save("profile", profile);
+    profile = applyTopics(profile, io.topics);
     const interests = profile.interests;
     const isGaming = (name) => /gam(e|ing)|gta|esport|minecraft|fortnite|open-world/i.test(name ?? "");
     log("interests:", interests.map((i) => `${i.name} ${(i.weight * 100).toFixed(1)}%${aff.interest[i.name] ? ` x${aff.interest[i.name].toFixed(2)}` : ""}`).join(" · "));
@@ -566,7 +610,7 @@ ${lines}`;
     const PARAMS = [SEARCH.videoThisMonth, SEARCH.videoAnyDate, SEARCH.videoThisWeek];
     const searchJobs = [];
     interests.forEach((it, i) => {
-      const k = it.seed ? 1 : it.weight >= maxW * 0.6 ? 3 : 2;
+      const k = it.seed ? 1 : it.mine || it.weight >= maxW * 0.6 ? 3 : 2;
       const cur = state.rotation[it.name] ?? 0;
       for (let j = 0;j < k && j < it.queries.length; j++)
         searchJobs.push({ q: it.queries[(cur + j) % it.queries.length], p: it.seed ? SEARCH.videoAnyDate : PARAMS[j], i, src: it.seed ? "seed" : "search" });
@@ -709,11 +753,11 @@ ${lines}`;
         if (lex.idx < 0 || lex.score < 0.5)
           interestIdx = qi;
         const it = interests[interestIdx];
-        const w = it.seed ? 0.55 : it.weight / maxW;
+        const w = it.mine ? 1 : it.seed ? 0.55 : it.weight / maxW;
         interest = (0.5 + 0.5 * w) * (0.6 + 0.4 * Math.max(lex.idx === interestIdx ? lex.score : 0, 0.25));
       } else if (lex.idx >= 0) {
         const it = interests[lex.idx];
-        interest = (0.5 + 0.5 * (it.seed ? 0.55 : it.weight / maxW)) * (0.35 + 0.5 * lex.score);
+        interest = (0.5 + 0.5 * (it.mine ? 1 : it.seed ? 0.55 : it.weight / maxW)) * (0.35 + 0.5 * lex.score);
       } else if (c.seedIds.size) {
         const sm = matchInterest(c.seedTitle ?? "", interests);
         interestIdx = sm.idx;
@@ -1013,5 +1057,5 @@ Recently clicked from this row: ${clicks.join(" | ")}` : ""}
   }
 
   // tools/discover/browser.ts
-  globalThis.YTH_ENGINE = { discover, Abort, mergeAccount, cleanEvents, visibleFeed, askWithKey, checkKey, KEYED, setConfig, setTransport };
+  globalThis.YTH_ENGINE = { discover, Abort, mergeAccount, cleanEvents, visibleFeed, askWithKey, checkKey, KEYED, setConfig, setTransport, topicsView, cleanTopics };
 })();

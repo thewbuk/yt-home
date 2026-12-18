@@ -6,6 +6,7 @@ import { askWithKey, KEYED, type Ask, type Keyed } from "./ask";
 import { askClaudeCode, claudeCodeInstalled } from "./llm";
 import { setConfig } from "./config";
 import type { Ev } from "./events";
+import type { Topics } from "./profile";
 
 export const ROOT = join(import.meta.dir, "..", "..");
 export const DIR = join(ROOT, "data", "discover");
@@ -49,4 +50,6 @@ export function ranker(): Ranker {
   return want && want in can ? want : can["claude-code"] ? "claude-code" : "none";
 }
 export const setRanker = (r: Ranker) => writeJson("settings.json", { ...readJson("settings.json", {}), ranker: r });
+export const readTopics = (): Topics => ({ removed: [], added: [], ...readJson<{ topics?: Topics }>("settings.json", {}).topics });
+export const writeTopics = (t: Topics) => writeJson("settings.json", { ...readJson("settings.json", {}), topics: { removed: t.removed, added: t.added } });
 export const makeAsk = (r: Ranker): Ask | null => r === "claude-code" ? askClaudeCode() : r in KEYED ? askWithKey(r as Keyed, process.env[KEYED[r as Keyed].env] ?? "") : null;

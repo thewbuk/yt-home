@@ -15,7 +15,7 @@
 // 8. rank       diversity (gaming <= 8 in shortlist) -> the AI, when there is one -> interleave, caps (gaming <= 4 of 40)
 // 9. output     the feed, candidates for tuning, and the state the next run needs
 import { search, related, channelSubs, oembedTitle, sleep, SEARCH, stats as itStats, type Video } from "./innertube";
-import { buildProfile, fallbackProfile, channelCounts, matchInterest, withSeeds, tokens, jaccard, type Profile } from "./profile";
+import { buildProfile, fallbackProfile, applyTopics, channelCounts, matchInterest, withSeeds, tokens, jaccard, type Profile, type Topics } from "./profile";
 import { AskError, newStats, type Ask } from "./ask";
 import type { Account } from "./account";
 import type { Ev } from "./events";
@@ -40,6 +40,7 @@ export type IO = {
   state: State; // {} on the first run
   profile: Profile | null;
   ask: Ask | null; // null: no AI
+  topics?: Topics | null; // your changes to the topics
   save(what: "profile" | "candidates" | "feed" | "state", value: any): unknown;
   log(...a: unknown[]): void;
 };
@@ -121,7 +122,7 @@ export async function discover(io: IO, opts: Opts = {}) {
     log(io.ask ? `profile: asking ${io.ask.label}…` : "profile: building without AI…");
     try {
       if (!io.ask) throw new Error("ranking without AI");
-      profile = await buildProfile(hist, subs, io.ask);
+      profile = await buildProfile(hist, subs, io.ask, io.topics?.removed);
     } catch (e) {
       if (io.ask) rankError = reasonOf(e);
       log(`profile: ${io.ask ? `${io.ask.label} failed, ` : ""}${profile && !profile.fallback ? "keeping the previous one" : "using your most-watched channels instead"}:`, String(e).slice(0, 160));
@@ -129,7 +130,8 @@ export async function discover(io: IO, opts: Opts = {}) {
     }
   }
   profile = withSeeds(profile);
-  await io.save("profile", profile);
+  await io.save("profile", profile); // as learned: your changes are applied on top every run, so they can be undone
+  profile = applyTopics(profile, io.topics);
   const interests = profile.interests;
   const isGaming = (name: string | undefined) => /gam(e|ing)|gta|esport|minecraft|fortnite|open-world/i.test(name ?? "");
   log("interests:", interests.map(i => `${i.name} ${(i.weight * 100).toFixed(1)}%${aff.interest[i.name] ? ` x${aff.interest[i.name].toFixed(2)}` : ""}`).join(" · "));
@@ -156,7 +158,7 @@ export async function discover(io: IO, opts: Opts = {}) {
   const PARAMS = [SEARCH.videoThisMonth, SEARCH.videoAnyDate, SEARCH.videoThisWeek];
   const searchJobs: { q: string; p: string; i: number; src: string }[] = [];
   interests.forEach((it, i) => {
-    const k = it.seed ? 1 : it.weight >= maxW * 0.6 ? 3 : 2;
+    const k = it.seed ? 1 : it.mine || it.weight >= maxW * 0.6 ? 3 : 2;
     const cur = state.rotation[it.name] ?? 0;
     for (let j = 0; j < k && j < it.queries.length; j++) searchJobs.push({ q: it.queries[(cur + j) % it.queries.length], p: it.seed ? SEARCH.videoAnyDate : PARAMS[j], i, src: it.seed ? "seed" : "search" });
     state.rotation[it.name] = (cur + k) % Math.max(1, it.queries.length);
@@ -273,11 +275,11 @@ export async function discover(io: IO, opts: Opts = {}) {
       const qi = [...c.queryInterests].sort((a, b) => interests[b].weight - interests[a].weight)[0];
       if (lex.idx < 0 || lex.score < 0.5) interestIdx = qi;
       const it = interests[interestIdx];
-      const w = it.seed ? 0.55 : it.weight / maxW; // keeps the low-weight seeds in play
+      const w = it.mine ? 1 : it.seed ? 0.55 : it.weight / maxW; // seeds stay in play; topics you added count fully
       interest = (0.5 + 0.5 * w) * (0.6 + 0.4 * Math.max(lex.idx === interestIdx ? lex.score : 0, 0.25));
     } else if (lex.idx >= 0) {
       const it = interests[lex.idx];
-      interest = (0.5 + 0.5 * (it.seed ? 0.55 : it.weight / maxW)) * (0.35 + 0.5 * lex.score);
+      interest = (0.5 + 0.5 * (it.mine ? 1 : it.seed ? 0.55 : it.weight / maxW)) * (0.35 + 0.5 * lex.score);
     } else if (c.seedIds.size) {
       const sm = matchInterest(c.seedTitle ?? "", interests);
       interestIdx = sm.idx;

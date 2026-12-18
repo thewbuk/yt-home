@@ -126,4 +126,28 @@ footer { padding: 12px 16px 8px; }
 .box { flex: 1; min-width: 0; height: 36px; padding: 0 10px; border: 2px solid var(--ink); border-radius: var(--corner); background: none; color: inherit; font: inherit; }
 .box::placeholder { color: inherit; opacity: .75; }
 .box:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+/* News channels and Topics (lists.js) */
+.open-list { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; margin-bottom: 16px; padding: 0 12px; border-radius: var(--corner); background: var(--ground-deep); font-weight: 700; text-align: left; }
+.open-list span { flex: 1; }
+.open-list b { font-variant-numeric: tabular-nums; font-weight: 600; }
+.open-list i { font-style: normal; font-size: 20px; line-height: 1; }
+.open-list:hover { box-shadow: inset 0 0 0 2px var(--ink); }
+.list-page .up { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; margin: -6px 0 0 -8px; padding: 0 10px 0 8px; border-radius: var(--corner); font-weight: 700; }
+.list-page .up span { font-size: 22px; line-height: 1; margin-top: -2px; }
+.list-page .up:hover { background: var(--ground-deep); }
+.list-page .about { margin: 6px 0 12px; }
+.list-page > [role="status"] { margin: 10px 0 0; line-height: 18px; text-wrap: pretty; }
+.items { list-style: none; margin: 12px 0 0; padding: 0; max-height: 210px; overflow-y: auto; border-top: 2px solid var(--ink); overscroll-behavior: contain; }
+.items li { display: flex; align-items: center; gap: 8px; min-height: 38px; padding-left: 2px; border-bottom: 1px solid color-mix(in srgb, var(--ink) 30%, transparent); }
+.items .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.items .share { font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.items .x { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: var(--corner); }
+.items .x svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; }
+.items .x:hover { background: var(--ground-deep); }
+.gone { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 12px; }
+#rowPanel .gone .name { width: 100%; margin: 0 0 2px; }
+.chip { min-height: 32px; max-width: 100%; padding: 0 10px; border: 2px solid var(--ink); border-radius: var(--corner); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chip:hover { background: var(--ground-deep); }
+.list-page > .file { width: 100%; min-height: 36px; margin-top: 12px; }
+:is(.open-list, .up, .x, .chip):focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .tape { transition: none; } .running .reel { animation: none; } }

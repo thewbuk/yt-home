@@ -2,6 +2,8 @@
 // Also schedules the discovery job (tools/discover/run.ts) every RUN_EVERY_H hours.
 //
 //   GET  /health            -> { ok, host, feedAt, items, running, runStartedAt, lastRun, nextRunAt, account, ranker, rankers, rankError }
+//   GET  /topics            -> { interests, fallback, removed, added }: what Discover looks for, and your changes
+//   POST /topics            -> { removed, added }
 //   POST /settings          -> { ranker: "claude-code" | "claude-api" | "openai" | "none" }, what picks the videos
 //   GET  /feed?n=24         -> { generatedAt, items: [...] } minus dismissed videos/channels and clicked videos
 //   POST /events            -> body: event or event[]; appended to data/discover/events.jsonl
@@ -16,7 +18,8 @@ import { appendFileSync } from "node:fs";
 import { join } from "node:path";
 import { hostname } from "node:os";
 import { cleanEvents, visibleFeed } from "./events";
-import { addEvents, ageH, available, DIR, file, loadConfig, ranker, readAccount, readEvents, readJson, ROOT, saveAccount, setRanker } from "./store";
+import { addEvents, ageH, available, DIR, file, loadConfig, ranker, readAccount, readEvents, readJson, readTopics, ROOT, saveAccount, setRanker, writeTopics } from "./store";
+import { topicsView, cleanTopics } from "./profile";
 
 const LOG = file("server.log");
 const PORT = Number(process.env.YTH_PORT ?? 7777);
@@ -96,6 +99,14 @@ Bun.serve({
       log("account", r);
       if (r.ok && feedAgeH() >= RUN_EVERY_H) startRun(); // first install: don't wait for the next tick
       return json(r, r.ok ? 200 : 422);
+    }
+    if (url.pathname === "/topics" && req.method === "GET") return json(topicsView(readJson("profile.json", null), readTopics()));
+    if (url.pathname === "/topics" && req.method === "POST") {
+      const t = cleanTopics(await req.json().catch(() => null));
+      if (!t) return json({ ok: false, error: "bad topics" }, 400);
+      writeTopics(t);
+      log("topics", t);
+      return json({ ok: true, ...topicsView(readJson("profile.json", null), t) });
     }
     if (url.pathname === "/settings" && req.method === "POST") {
       const want = (await req.json().catch(() => null) as any)?.ranker;

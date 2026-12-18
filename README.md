@@ -77,6 +77,14 @@ To connect a second browser, type the address and token into Setup. The token is
 
 On a server, copy `tools/discover/config.example.json` to `data/discover/config.json` to set your region and languages. You can also list interests there that you always want included. In the browser, Discover uses your browser's region and languages.
 
+## Choose the news channels and topics
+
+In the popup, Customise opens on the News tab. At the top of that tab is **News channels**: the channels whose videos go in the News row. Remove the ones you don't want, or add any channel by name. As you type, it suggests the channels you subscribe to. Changes show the next time the home page loads.
+
+The Discover tab has **Topics**: what Discover looks for, and how much of each search goes to it. Remove a topic and Discover stops looking for it, even when it learns your interests again the next week. Add your own and it gets three searches every time, so you'll see it in the row. Removed topics stay listed underneath, so you can bring them back.
+
+Both lists keep your changes apart from the defaults, so new built-in news channels still reach you.
+
 ## Change how the rows look
 
 Click "Customise" next to News or Discover on the YouTube home page, or "Customise" in the toolbar popup. Each row has its own settings, and changes show up straight away.
@@ -130,7 +138,8 @@ extension/
   sw.js        gets the picks from wherever Discover runs
   local.js     Discover in the browser
   engine.js    the search itself, built from tools/discover
-  popup.*      the toolbar popup; setup.js is the Setup page, themes.css the themes
+  popup.*      the toolbar popup; setup.js is the Setup page, lists.js the News channels
+               and Topics pages, themes.css the themes
 tools/discover/
   engine.ts    one search: candidates, filter, score, rank
   ask.ts       Claude API and OpenAI; llm.ts does the same with Claude Code
@@ -146,7 +155,7 @@ Issues and pull requests are welcome.
 
 If something broke, say what you see and paste any `[yt-home]` lines from the browser console. Check them for personal data first.
 
-The news channel list in `filter.js` is mostly British, so channels from other countries would help. To add another AI that picks the videos, start in `tools/discover/ask.ts`. New popup themes and row styles are welcome too, as long as they have their own layout and don't copy a real brand.
+The built-in news channel list in `filter.js` is mostly British. Anyone can change theirs in the popup, but channels from other countries would make a better default. To add another AI that picks the videos, start in `tools/discover/ask.ts`. New popup themes and row styles are welcome too, as long as they have their own layout and don't copy a real brand.
 
 Most of it has no build step. Edit a file, reload the extension, then reload YouTube. The exception is the search: after changing a file in `tools/discover`, run `bun tools/discover/build.ts` to update `extension/engine.js`.
 

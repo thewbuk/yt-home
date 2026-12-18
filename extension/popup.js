@@ -144,18 +144,27 @@ $("shelf").addEventListener("wheel", e => {
 
 // ---------- row looks ----------
 document.head.prepend(Object.assign(el("style"), { textContent: Rows.panelCss })); // first, so popup.css and themes.css win
-let row = "news";
+let row = "news", listOpen = null; // listOpen: "news" or "discover" while its list page is showing
 const tabs = [...document.querySelectorAll(".which button")];
 function showRow(r) {
-  row = r;
+  row = r; listOpen = null;
   for (const b of tabs) { const on = b.dataset.row === r; b.setAttribute("aria-checked", String(on)); b.tabIndex = on ? 0 : -1; }
   $("rowPanel").onclick = null;
-  if (r === "dearrow") showDeArrow(); else if (r === "setup") YTH_SETUP.show($("rowPanel"), () => { seenFeed = undefined; refresh(); }); else Rows.fill($("rowPanel"), r, true);
+  if (r === "dearrow") showDeArrow(); else if (r === "setup") YTH_SETUP.show($("rowPanel"), () => { seenFeed = undefined; refresh(); }); else { Rows.fill($("rowPanel"), r, true); addEntry(r); }
 }
 function showView(rows, focus = true) {
   for (const e of document.querySelectorAll(".v-main")) e.hidden = rows;
   $("rowsView").hidden = !rows;
   if (rows) { showRow(row); if (focus) $("back").focus(); } else $("openRows").focus();
+}
+// News channels and Topics: a line at the top of the row's tab opens its list page (lists.js).
+async function addEntry(r) {
+  const b = await YTH_LISTS.entry(r, () => openList(r));
+  if (row === r && !listOpen && !$("rowPanel").querySelector(".open-list")) $("rowPanel").prepend(b);
+}
+function openList(r) {
+  listOpen = r;
+  YTH_LISTS.show($("rowPanel"), r, () => { showRow(r); setTimeout(() => $("rowPanel").querySelector(".open-list")?.focus(), 50); });
 }
 for (const [i, b] of tabs.entries()) {
   b.addEventListener("click", () => { daNote = ""; showRow(b.dataset.row); });
@@ -166,7 +175,7 @@ $("back").addEventListener("click", () => showView(false));
 let rowsReady = false;
 Rows.start(() => {
   updateTapes();
-  if (!rowsReady) { rowsReady = true; if (!$("rowsView").hidden) showRow(row); }
+  if (!rowsReady) { rowsReady = true; if (!$("rowsView").hidden && !listOpen) showRow(row); }
 });
 
 // ---------- DeArrow page ----------
